@@ -55,10 +55,12 @@ fun TrackScreen(settings: Settings, progress: ProgressState) {
     val morning = said(adhkar.morning, record.morning)
     val evening = said(adhkar.evening, record.evening)
 
+    val tight = isTight()
+
     Page("متابعتي", nav::back, 276.dp, hero = {
         Row(
             Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 74.dp, bottom = 22.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 14.dp else 20.dp),
         ) {
             Rings(
                 listOf(
@@ -69,9 +71,9 @@ fun TrackScreen(settings: Settings, progress: ProgressState) {
             )
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Heading("يومك حتى الآن")
-                Legend("ورد القرآن", "$read من ${progress.goal}", palette.ringQuran)
-                Legend("أذكار الصباح", "$morning من ${adhkar.morning.items.size}", palette.ringMorning)
-                Legend("أذكار المساء", "$evening من ${adhkar.evening.items.size}", palette.ringEvening)
+                Legend(if (tight) "الورد" else "ورد القرآن", "$read من ${progress.goal}", palette.ringQuran)
+                Legend(if (tight) "الصباح" else "أذكار الصباح", "$morning من ${adhkar.morning.items.size}", palette.ringMorning)
+                Legend(if (tight) "المساء" else "أذكار المساء", "$evening من ${adhkar.evening.items.size}", palette.ringEvening)
             }
         }
     }) {
@@ -107,9 +109,15 @@ fun TrackScreen(settings: Settings, progress: ProgressState) {
                 }
             }
             Gap(8.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChapterTile(R.drawable.ic_sunrise, adhkar.morning, morning, true, Modifier.weight(1f))
-                ChapterTile(R.drawable.ic_night_star, adhkar.evening, evening, false, Modifier.weight(1f))
+            if (tight) {
+                ChapterTile(R.drawable.ic_sunrise, adhkar.morning, morning, true, Modifier.fillMaxWidth())
+                Gap(8.dp)
+                ChapterTile(R.drawable.ic_night_star, adhkar.evening, evening, false, Modifier.fillMaxWidth())
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChapterTile(R.drawable.ic_sunrise, adhkar.morning, morning, true, Modifier.weight(1f))
+                    ChapterTile(R.drawable.ic_night_star, adhkar.evening, evening, false, Modifier.weight(1f))
+                }
             }
             Gap(8.dp)
             RamadanLink { nav.open(Screen.RAMADAN) }
@@ -152,7 +160,7 @@ private fun Week(progress: ProgressState, today: CivilDate) {
     Row(Modifier.fillMaxWidth()) {
         Column(Modifier.width(56.dp).padding(top = 8.dp).clearAndSetSemantics {}) {
             for (name in listOf("الورد", "الصباح", "المساء")) {
-                Box(Modifier.height(48.dp), contentAlignment = Alignment.CenterStart) { Text(name, size = 13.sp, color = palette.muted, maxLines = 1) }
+                Box(Modifier.height(48.dp), contentAlignment = Alignment.CenterStart) { Text(name, size = 13.sp.upTo(1.2f), color = palette.muted, maxLines = 1) }
             }
         }
         for (i in 0..6) {
@@ -179,7 +187,7 @@ private fun Week(progress: ProgressState, today: CivilDate) {
                         }
                     }
                 }
-                Text(day, size = 12.5.sp, weight = if (date == today) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                Text(day, size = 12.5.sp.upTo(1.1f), weight = if (date == today) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
             }
         }
     }

@@ -184,7 +184,7 @@ private fun Quick(icon: Int, name: String, chapter: Chapter, progress: ProgressS
             Modifier.size(64.dp).background(if (amber) palette.amberCard else palette.tint, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, 28.dp, if (amber) palette.amber else palette.accent) }
-        Text(name, Modifier.padding(top = 4.dp), 14.sp, FontWeight.SemiBold, maxLines = 1)
+        Text(name, Modifier.padding(top = 4.dp), 14.sp, FontWeight.SemiBold, align = TextAlign.Center, lineHeight = 1.35.em, maxLines = 2)
         Text(if (done > 0) "$done من ${chapter.items.size}" else adhkarCount(chapter.items.size), size = 13.sp, color = palette.muted, maxLines = 1)
     }
 }

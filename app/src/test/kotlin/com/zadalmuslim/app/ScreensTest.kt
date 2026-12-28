@@ -40,7 +40,7 @@ class ScreensTest(private val look: String) {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun looks() = (System.getProperty("looks") ?: "day,night,small,large,wide").split(',').map { arrayOf<Any>(it) }
+        fun looks() = (System.getProperty("looks") ?: "day,night,small,large,wide,land").split(',').map { arrayOf<Any>(it) }
 
         val benghazi = Home("بنغازي", "LY", Place(32.12, 20.07), "Africa/Tripoli")
     }
@@ -51,10 +51,12 @@ class ScreensTest(private val look: String) {
         val qualifiers = when (look) {
             "small" -> "ar-rLY-ldrtl-w320dp-h533dp-hdpi"
             "wide" -> "ar-rLY-ldrtl-w800dp-h1180dp-mdpi"
+            "land" -> "ar-rLY-ldrtl-w800dp-h360dp-land-hdpi"
             else -> "ar-rLY-ldrtl-w390dp-h844dp-xhdpi"
         }
         org.robolectric.RuntimeEnvironment.setQualifiers(qualifiers)
         if (look == "large") org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        if (look == "huge") org.robolectric.RuntimeEnvironment.setFontScale(2f)
     }
 
     private fun shot(name: String, waits: Int = 12, content: @Composable () -> Unit) {

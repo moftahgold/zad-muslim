@@ -66,14 +66,11 @@ fun AdhanScreen(
     val playing = state?.playing == true
     Box(Modifier.fillMaxSize().background(palette.ground)) {
         Box(Modifier.fillMaxSize().girih(fadeDown = true))
-        Column(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            BoxWithConstraints(Modifier.weight(1f).widthIn(max = CONTENT_WIDTH)) {
+        val words = @Composable { modifier: Modifier, rings: Boolean ->
+            BoxWithConstraints(modifier.widthIn(max = CONTENT_WIDTH)) {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).fillMaxWidth().padding(horizontal = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    Arrangement.Center, Alignment.CenterHorizontally,
                 ) {
                     Gap(10.dp)
                     Text("حان الآن موعد أذان", size = 18.sp)
@@ -83,10 +80,22 @@ fun AdhanScreen(
                     Text(DUA, Modifier.padding(top = 18.dp), 21.sp, align = TextAlign.Center, lineHeight = 1.85.em, family = Naskh)
                     Text("يقال بعد الأذان، البخاري 614", Modifier.padding(top = 4.dp), 13.sp, color = palette.muted)
                     // Takes the room that the words leave, and goes when there is none.
-                    Rings(Modifier.weight(1f).padding(vertical = 10.dp))
+                    if (rings) Rings(Modifier.weight(1f).padding(vertical = 10.dp))
                 }
             }
-            Controls(prayer, state, playing, settings, onVolume, onStop, onPlay, onSnooze, onOpenApp, onClose)
+        }
+        val controls = @Composable { Controls(prayer, state, playing, settings, onVolume, onStop, onPlay, onSnooze, onOpenApp, onClose) }
+        val room = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp)
+        if (isLow()) {
+            Row(room, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                words(Modifier.weight(1f), false)
+                Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { controls() }
+            }
+        } else {
+            Column(room, horizontalAlignment = Alignment.CenterHorizontally) {
+                words(Modifier.weight(1f), true)
+                controls()
+            }
         }
     }
 }

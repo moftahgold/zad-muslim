@@ -9,16 +9,18 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -57,7 +59,7 @@ private class Step(val icon: Int, val title: String, val about: String, val yes:
 private val steps = listOf(
     Step(
         R.drawable.ic_pin, "مواقيت مدينتك",
-        "نستخدم موقعك التقريبي أثناء فتح التطبيق للمواقيت والقبلة، ويبقى على هاتفك. حين تبحث عن المساجد فقط يُرسل إلى خدمة الخرائط.",
+        "نستخدم موقعك التقريبي أثناء فتح التطبيق للمواقيت والقبلة، ويبقى على هاتفك. قائمة المساجد محفوظة في التطبيق، ولا تُطلب من الإنترنت إلا رسوم الشوارع.",
         "استخدم موقعي", "اختر مدينتي بنفسي",
     ),
     Step(R.drawable.ic_bell, "أذان لا يفوتك", "نرسل لك الأذان والتنبيه الذي يسبقه، ولا نرسل أي إعلان.", "اسمح بالإشعارات", "ليس الآن"),
@@ -118,14 +120,15 @@ fun IntroScreen(settings: Settings) {
     BackHandler(step > 0) { step-- }
 
     val now = steps[step]
-    Column(Modifier.fillMaxSize().background(palette.sky)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+    val picture = @Composable { modifier: Modifier ->
+        Box(modifier) {
             Box(Modifier.fillMaxSize().girih(fadeDown = false))
             Arch(now.icon, Modifier.fillMaxSize().statusBarsPadding())
         }
+    }
+    val words = @Composable { modifier: Modifier ->
         Column(
-            Modifier.fillMaxWidth().offset(y = 0.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(palette.ground)
-                .navigationBarsPadding().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 8.dp),
+            modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -177,6 +180,24 @@ fun IntroScreen(settings: Settings) {
             }
         }
     }
+    if (isLow()) {
+        Row(Modifier.fillMaxSize().background(palette.sky)) {
+            picture(Modifier.weight(0.8f).fillMaxHeight())
+            words(Modifier.weight(1f).fillMaxHeight().background(palette.ground).safeDrawingPadding())
+        }
+    } else {
+        // The words take what they need, and the picture always keeps a part of the screen.
+        BoxWithConstraints(Modifier.fillMaxSize().background(palette.sky)) {
+            val most = maxHeight * 0.78f
+            Column {
+                picture(Modifier.weight(1f).fillMaxWidth())
+                words(
+                    Modifier.fillMaxWidth().heightIn(max = most).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(palette.ground)
+                        .navigationBarsPadding(),
+                )
+            }
+        }
+    }
 }
 
 private fun isGranted(context: android.content.Context, step: Int): Boolean = when (step) {
@@ -215,6 +236,9 @@ private fun Arch(icon: Int, modifier: Modifier) = Box(modifier, contentAlignment
         }
     }
     Box(Modifier.fillMaxSize().padding(top = 24.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(132.dp).background(palette.ground, CircleShape), contentAlignment = Alignment.Center) { Icon(icon, 64.dp) }
+        BoxWithConstraints(contentAlignment = Alignment.Center) {
+            val size = minOf(132.dp, maxHeight * 0.6f)
+            Box(Modifier.size(size).background(palette.ground, CircleShape), contentAlignment = Alignment.Center) { Icon(icon, size * 0.485f) }
+        }
     }
 }

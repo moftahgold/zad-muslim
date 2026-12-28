@@ -155,6 +155,9 @@ private fun Mushaf.toggle(page: Int) = copy(marks = if (page in marks) marks - p
 private fun Marks(mushaf: Mushaf, state: MushafState, change: ((Mushaf) -> Mushaf) -> Unit) {
     val last = mushaf.marks.lastOrNull()?.takeIf { it != state.page }
     val on = state.page in mushaf.marks
+    val name = if (on) "أزل العلامة" else "علّم الصفحة"
+    // The way back to the marked page needs the room more.
+    val short = last != null && isTight()
     Row(Modifier.fillMaxWidth().widthIn(max = CONTENT_WIDTH), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (last != null) {
             Row(
@@ -171,12 +174,12 @@ private fun Marks(mushaf: Mushaf, state: MushafState, change: ((Mushaf) -> Musha
             }
         }
         Row(
-            (if (last == null) Modifier.weight(1f) else Modifier).heightIn(min = 54.dp).pressable { change { it.toggle(state.page) } }
+            (if (last == null) Modifier.weight(1f) else Modifier).heightIn(min = 54.dp).pressable(name) { change { it.toggle(state.page) } }
                 .clip(RoundedCornerShape(12.dp)).background(palette.tint).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
             Icon(if (on) R.drawable.ic_bookmark_full else R.drawable.ic_bookmark, 22.dp, palette.accent)
-            Text(if (on) "أزل العلامة" else "علّم الصفحة", weight = FontWeight.SemiBold, color = palette.accent, maxLines = 1)
+            if (!short) Text(name, weight = FontWeight.SemiBold, color = palette.accent, maxLines = 1)
         }
     }
 }
@@ -186,13 +189,18 @@ private fun Controls(mushaf: Mushaf, state: MushafState, low: Boolean, change: (
     Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically,
 ) {
     val square = RoundedCornerShape(12.dp)
+    val zoomed = state.zoom > 1.01f
+    // On a narrow phone one place holds two buttons: the mark, or the way out while the page is zoomed.
+    val narrow = low && isTight()
     RoundButton(R.drawable.ic_chevron_right, "الصفحة السابقة", { state.turnBy(-1) }, background = palette.ground, shape = square, enabled = state.page > 1)
-    RoundButton(R.drawable.ic_zoom_out, "صغّر الصفحة", { state.zoomTo(state.zoom / 1.35f) }, background = palette.ground, shape = square, enabled = state.zoom > 1.01f)
+    if (!narrow || zoomed) {
+        RoundButton(R.drawable.ic_zoom_out, "صغّر الصفحة", { state.zoomTo(state.zoom / 1.35f) }, background = palette.ground, shape = square, enabled = zoomed)
+    }
     Column(Modifier.widthIn(min = 84.dp).semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("صفحة ${state.page}", size = 16.sp, weight = FontWeight.SemiBold, lineHeight = 1.35.em, maxLines = 1)
         Text("${(state.zoom * 100).roundToInt()}%", size = 13.sp, color = palette.muted, lineHeight = 1.35.em)
     }
-    if (low) {
+    if (low && !(narrow && zoomed)) {
         val on = state.page in mushaf.marks
         RoundButton(
             R.drawable.ic_bookmark, if (on) "أزل العلامة" else "علّم الصفحة", { change { it.toggle(state.page) } },

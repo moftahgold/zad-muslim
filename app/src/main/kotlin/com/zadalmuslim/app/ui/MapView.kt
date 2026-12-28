@@ -294,7 +294,7 @@ fun MapView(
                         dots += at
                         continue
                     }
-                    val label = text.measure(pin.label, TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = Plex))
+                    val label = text.measure(pin.label, TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = Plex), softWrap = false, maxLines = 1)
                     val wide = label.size.width + 42.dp.toPx()
                     val box = Rect(Offset(at.x - wide / 2, at.y - 44.dp.toPx()), Size(wide, 38.dp.toPx()))
                     if (taken.any { it.overlaps(box.inflate(3.dp.toPx())) }) {
@@ -384,7 +384,7 @@ private fun DrawScope.districts(state: MapState, painter: Painter, colors: Palet
     painter.names.filterKeys { it.zoom == depth }.values.flatten().distinctBy { it.first.text }.sortedBy { it.first.rank }
         .map { (name, world) -> name to state.toScreen(world.x, world.y) }.filter { it.second in area }.take(12)
         .forEach { (name, at) ->
-            val label = text.measure(name.text, TextStyle(color = colors.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = Plex))
+            val label = text.measure(name.text, TextStyle(color = colors.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = Plex), softWrap = false, maxLines = 1)
             val box = Rect(at - Offset(label.size.width / 2f, label.size.height / 2f), Size(label.size.width.toFloat(), label.size.height.toFloat()))
             if (all.none { it.overlaps(box) }) {
                 all += box
@@ -411,7 +411,7 @@ private fun DrawScope.rings(state: MapState, here: Place, colors: Palette, text:
     for (i in 1..4) {
         val radius = step * i * perMetre
         drawCircle(colors.pattern, radius, at, style = Stroke(1.dp.toPx(), pathEffect = dash))
-        val label = text.measure(metres(step * i), TextStyle(color = colors.muted, fontSize = 12.sp, fontFamily = Plex))
+        val label = text.measure(metres(step * i), TextStyle(color = colors.muted, fontSize = 12.sp, fontFamily = Plex), softWrap = false, maxLines = 1)
         drawText(label, topLeft = Offset(at.x - label.size.width / 2f, at.y - radius - label.size.height))
     }
 }
@@ -419,6 +419,6 @@ private fun DrawScope.rings(state: MapState, here: Place, colors: Palette, text:
 /** "190 م" or "1.2 كم". */
 internal fun metres(n: Int): String = when {
     n < 1000 -> "${(n / 10f).roundToInt().coerceAtLeast(1) * 10}\u00a0م"
-    n < 10_000 && n % 1000 >= 50 -> "%.1f\u00a0كم".format(java.util.Locale.US, n / 1000f)
-    else -> "${(n / 1000f).roundToInt()}\u00a0كم"
+    n < 10_000 && n % 1000 >= 50 -> "%.1f كم".format(java.util.Locale.US, n / 1000f)
+    else -> "${(n / 1000f).roundToInt()} كم"
 }

@@ -89,7 +89,7 @@ fun BottomBar(current: Screen, onOpen: (Screen) -> Unit) = Column(Modifier.backg
                 verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
                 Icon(tab.icon, 24.dp, color)
-                Text(tab.name, size = 12.5.sp, weight = if (on) FontWeight.Bold else FontWeight.Normal, color = color, maxLines = 1)
+                Text(tab.name, size = 12.5.sp.upTo(1.25f), weight = if (on) FontWeight.Bold else FontWeight.Normal, color = color, maxLines = 1)
             }
         }
     }

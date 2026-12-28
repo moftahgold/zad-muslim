@@ -50,6 +50,7 @@ fun MatchScreen(settings: Settings) {
         }
     }) {
         section("match") {
+            val tight = isTight()
             Text("افتح تقويم مسجدك، واضبط كل صلاة على الوقت المكتوب فيه. يحفظ التطبيق الفرق ويطبّقه كل يوم.", Modifier.padding(horizontal = 4.dp))
             Gap(12.dp)
             Card {
@@ -59,13 +60,22 @@ fun MatchScreen(settings: Settings) {
                     fun move(step: Int) {
                         draft = draft.mapIndexed { j, old -> if (j == i) old + step else old }
                     }
+                    val counted = "الحساب ${clock(plain[prayer])}"
+                    if (tight) {
+                        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(prayer.arabic, Modifier.weight(1f), 16.sp, FontWeight.Medium)
+                            Text(counted, size = 13.sp, color = palette.muted)
+                        }
+                    }
                     Row(Modifier.fillMaxWidth().heightIn(min = 70.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(prayer.arabic, size = 16.sp, weight = FontWeight.Medium)
-                            Text("الحساب ${clock(plain[prayer])}", size = 13.sp, color = palette.muted)
+                        if (!tight) {
+                            Column(Modifier.weight(1f)) {
+                                Text(prayer.arabic, size = 16.sp, weight = FontWeight.Medium)
+                                Text(counted, size = 13.sp, color = palette.muted)
+                            }
                         }
                         StepButton(R.drawable.ic_minus, "${prayer.arabic}: أبكر دقيقة", { move(-1) }.takeIf { by > -30 })
-                        Column(Modifier.width(96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(if (tight) Modifier.weight(1f) else Modifier.width(96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(clock(plain[prayer] + by * MINUTE_MS), size = 19.sp, weight = FontWeight.SemiBold)
                             Text(
                                 if (by == 0) "مطابق" else (if (by > 0) "بعده بـ" else "قبله بـ") + short(kotlin.math.abs(by)),

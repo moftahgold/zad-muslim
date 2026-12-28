@@ -9,16 +9,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,35 +69,34 @@ fun TasbihScreen(progress: ProgressState) {
     var before by remember(tasbih.kind) { mutableIntStateOf(0) }
     fun change(edit: (Tasbih) -> Tasbih) = store.update { it.copy(tasbih = edit(it.tasbih)) }
 
-    Column(Modifier.fillMaxSize().background(palette.sky)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Box(Modifier.fillMaxSize().girih())
-            Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(
-                    Modifier.fillMaxWidth().height(72.dp).padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    RoundButton(R.drawable.ic_chevron_right, "رجوع", nav::back)
-                    Heading("المسبحة", Modifier.weight(1f), 22.sp)
-                    NightButton()
-                }
-                Switcher(kinds, tasbih.kind, { kind -> change { it.copy(kind = kind, count = 0) } }, Modifier.padding(horizontal = 18.dp).widthIn(max = CONTENT_WIDTH))
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    val size = minOf(maxWidth - 40.dp, maxHeight - 24.dp, 420.dp)
-                    Beads(tasbih, size) {
-                        before = 0
-                        change(Tasbih::next)
-                        if (tasbih.vibrate) {
-                            haptic.performHapticFeedback(if (tasbih.count + 1 == ROUND) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
-                        }
-                    }
+    val low = isLow()
+    val top = @Composable { modifier: Modifier ->
+        Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(
+                Modifier.fillMaxWidth().height(72.dp).padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                RoundButton(R.drawable.ic_chevron_right, "رجوع", nav::back)
+                Heading("المسبحة", Modifier.weight(1f), 22.sp)
+                NightButton()
+            }
+            Switcher(kinds, tasbih.kind, { kind -> change { it.copy(kind = kind, count = 0) } }, Modifier.padding(horizontal = 18.dp).widthIn(max = CONTENT_WIDTH))
+        }
+    }
+    val beads = @Composable { modifier: Modifier ->
+        BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+            val size = minOf(maxWidth - 40.dp, maxHeight - 24.dp, 420.dp).coerceAtLeast(96.dp)
+            Beads(tasbih, size) {
+                before = 0
+                change(Tasbih::next)
+                if (tasbih.vibrate) {
+                    haptic.performHapticFeedback(if (tasbih.count + 1 == ROUND) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
                 }
             }
         }
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(palette.ground).navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
-        ) {
+    }
+    val totals = @Composable { modifier: Modifier ->
+        Column(modifier) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("مجموع اليوم", size = 14.sp, color = palette.muted)
@@ -121,6 +124,29 @@ fun TasbihScreen(progress: ProgressState) {
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("اهتزاز مع كل تسبيحة", Modifier.weight(1f), 16.sp)
                 Switch(tasbih.vibrate, "اهتزاز مع كل تسبيحة") { on -> change { it.copy(vibrate = on) } }
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(palette.sky)) {
+        Box(Modifier.fillMaxSize().girih())
+        if (low) {
+            // The beads keep their size beside the words when the phone lies on its side.
+            Row(Modifier.fillMaxSize().safeDrawingPadding(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    top(Modifier.fillMaxWidth())
+                    totals(Modifier.fillMaxWidth().padding(14.dp).clip(RoundedCornerShape(16.dp)).background(palette.ground).padding(16.dp))
+                }
+                beads(Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                top(Modifier.fillMaxWidth().statusBarsPadding())
+                beads(Modifier.weight(1f).fillMaxWidth())
+                totals(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(palette.ground).navigationBarsPadding()
+                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
+                )
             }
         }
     }

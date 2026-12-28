@@ -81,6 +81,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -98,16 +100,33 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import com.zadalmuslim.app.R
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /** Wider than this, on tablets and folded out phones, content stays in the middle. */
 val CONTENT_WIDTH = 600.dp
+
+@Composable
+private fun window(): DpSize = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
+
+/** True when the window is wide but low, as on a phone that lies on its side. */
+@Composable
+fun isLow(): Boolean = window().let { it.height < 480.dp && it.width >= 520.dp }
+
+/** True when long labels do not fit beside each other: on a narrow phone, or when the text of the phone is large. */
+@Composable
+fun isTight(): Boolean = minOf(window().width, CONTENT_WIDTH) / LocalDensity.current.fontScale < 350.dp
+
+/** Stops growing with the text size of the phone at [most] times, for places that cannot grow with it. */
+@Composable
+fun TextUnit.upTo(most: Float): TextUnit = with(LocalDensity.current) { minOf(toDp(), (value * most).dp).toSp() }
 
 @Composable
 fun Text(
@@ -296,7 +315,7 @@ fun Switcher(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    name, size = 15.sp, maxLines = 1, align = TextAlign.Center,
+                    name, size = 15.sp.upTo(if (names.size > 3) 1.2f else 1.3f), maxLines = 1, align = TextAlign.Center,
                     weight = if (i == chosen) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (i == chosen) onThumb else palette.ink,
                 )

@@ -235,7 +235,7 @@ private fun BoxScope.MapButtons(map: MapState, located: Boolean, streets: Boolea
             "© OpenMapTiles © OpenStreetMap", Modifier.pressable("مصدر الخريطة: OpenFreeMap وOpenMapTiles والمساهمون في OpenStreetMap") {
                 Phone.openWeb(context, "https://www.openstreetmap.org/copyright")
             }.clip(note).background(palette.ground).padding(horizontal = 9.dp, vertical = 3.dp),
-            11.sp, color = palette.muted, direction = androidx.compose.ui.text.style.TextDirection.Ltr,
+            11.sp.upTo(1.2f), color = palette.muted, direction = androidx.compose.ui.text.style.TextDirection.Ltr,
         )
     }
 }

@@ -129,8 +129,8 @@ private fun RowScope.HomeHeader(settings: Settings, today: CivilDate, note: Stri
     ) {
         Icon(R.drawable.ic_pin, 20.dp)
         Column {
-            Text(settings.home.city, size = 18.sp, weight = FontWeight.SemiBold, lineHeight = 1.3.em, maxLines = 1)
-            Text(note ?: Words.hijri(today, settings.hijriShift), size = 13.sp, lineHeight = 1.4.em, maxLines = 1)
+            Text(settings.home.city, size = 18.sp.upTo(1.2f), weight = FontWeight.SemiBold, lineHeight = 1.3.em, maxLines = 1)
+            Text(note ?: Words.hijri(today, settings.hijriShift), size = 13.sp.upTo(1.2f), lineHeight = 1.4.em, maxLines = 1)
         }
     }
 }

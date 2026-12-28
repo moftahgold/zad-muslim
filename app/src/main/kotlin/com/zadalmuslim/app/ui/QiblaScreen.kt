@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -107,8 +108,10 @@ fun QiblaScreen(settings: Settings, preview: Float? = null) {
     val haptic = LocalHapticFeedback.current
     LaunchedEffect(there) { if (there) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
 
-    Page("القبلة", null, 208.dp, bottomBar = true, hero = {
-        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 76.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    // A phone on its side shows the words beside the dial, so that both are seen at once.
+    val low = isLow()
+    val words = @Composable { modifier: Modifier ->
+        Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
             val now = turn
             val words = when {
                 now == null -> "نقرأ البوصلة"
@@ -124,13 +127,27 @@ fun QiblaScreen(settings: Settings, preview: Float? = null) {
             )
             Text(
                 "القبلة ${bearing.roundToInt()}° من الشمال، ومكة على بعد ${"%,d".format(java.util.Locale.US, Qibla.distanceKm(place).roundToInt())}\u00a0كم",
-                size = 14.sp, align = TextAlign.Center,
+                Modifier.fillMaxWidth(), 14.sp, align = TextAlign.Center,
             )
         }
+    }
+    Page("القبلة", null, if (low) 92.dp else 208.dp, bottomBar = true, hero = {
+        if (!low) words(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 76.dp, bottom = 16.dp))
     }) {
         section("dial") {
-            if (bySun) {
-                SunWay(turn ?: 0, sun != null, if (hasCompass) ({ bySun = false }) else null)
+            if (low) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        if (bySun) SunPicture(turn ?: 0, sun != null) else Dial(bearing.toFloat(), there) { if (heading.isNaN()) 0f else heading }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        words(Modifier.fillMaxWidth().padding(bottom = 14.dp))
+                        if (bySun) SunWords(turn ?: 0, sun != null, if (hasCompass) ({ bySun = false }) else null) else Calibrate(trusted) { bySun = true }
+                    }
+                }
+            } else if (bySun) {
+                SunPicture(turn ?: 0, sun != null)
+                SunWords(turn ?: 0, sun != null, if (hasCompass) ({ bySun = false }) else null)
             } else {
                 Dial(bearing.toFloat(), there) { if (heading.isNaN()) 0f else heading }
                 Calibrate(trusted) { bySun = true }
@@ -148,7 +165,7 @@ private fun ColumnScope.Dial(bearing: Float, there: Boolean, heading: () -> Floa
     BoxWithConstraints(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp, bottom = 12.dp), contentAlignment = Alignment.TopCenter) {
         // Never higher than what one sees at once on a small phone.
         val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-        val side = minOf(maxWidth, 440.dp, (window * 0.5f).coerceAtLeast(220.dp))
+        val side = minOf(maxWidth, 440.dp, if (isLow()) window * 0.44f else (window * 0.5f).coerceAtLeast(220.dp))
         Box(Modifier.padding(top = 26.dp).size(side)) {
             Canvas(Modifier.fillMaxSize()) {
                 val unit = size.width / 330
@@ -236,13 +253,13 @@ private fun ColumnScope.Calibrate(trusted: Boolean, onSun: () -> Unit) {
 
 /** For phones with no compass: the sun by day and the pole star by night show where to start turning from. */
 @Composable
-private fun ColumnScope.SunWay(turn: Int, day: Boolean, onCompass: (() -> Unit)?) {
+private fun ColumnScope.SunPicture(turn: Int, day: Boolean) {
     val colors = palette
     val star = painterResource(if (day) R.drawable.ic_sun else R.drawable.ic_star)
     val kaaba = painterResource(R.drawable.ic_kaaba)
     val near = abs(turn) <= AIM
-    Canvas(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).size(292.dp).clearAndSetSemantics {}) {
-        val unit = 1.dp.toPx()
+    Canvas(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).size(if (isLow()) 200.dp else 292.dp).clearAndSetSemantics {}) {
+        val unit = size.width / 292
         val top = center.y - 106 * unit
         drawCircle(colors.card, 106 * unit)
         drawLine(
@@ -263,6 +280,11 @@ private fun ColumnScope.SunWay(turn: Int, day: Boolean, onCompass: (() -> Unit)?
         drawCircle(colors.accent, 13 * unit)
         drawCircle(colors.ground, 13 * unit, style = Stroke(5 * unit))
     }
+}
+
+@Composable
+private fun ColumnScope.SunWords(turn: Int, day: Boolean, onCompass: (() -> Unit)?) {
+    val near = abs(turn) <= AIM
     val from = if (day) "الشمس" else "نجم الشمال"
     val then = if (near) "فأنت باتجاه القبلة." else "ثم استدر ${turnWords(turn)} ${abs(turn)} درجة."
     Text(

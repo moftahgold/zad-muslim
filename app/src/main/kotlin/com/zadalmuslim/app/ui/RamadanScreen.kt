@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -78,8 +79,9 @@ fun RamadanScreen(settings: Settings) {
             } else {
                 val left = 1 - day
                 Text("متبقي على رمضان $year", size = 17.sp)
-                Text("$left", size = 92.sp, weight = FontWeight.Light, lineHeight = 1.15.em, maxLines = 1)
-                Text(if (left % 100 in 3..10) "أيام" else "يومًا", size = 17.sp)
+                Text("$left", size = 92.sp.upTo(1.3f), weight = FontWeight.Light, lineHeight = 1.em, maxLines = 1)
+                // The digits have no part under the line, so the word moves up to them.
+                Text(if (left % 100 in 3..10) "أيام" else "يومًا", Modifier.offset(y = (-24).dp), 17.sp)
             }
         }
     }) {
@@ -109,8 +111,8 @@ fun RamadanScreen(settings: Settings) {
             Switcher(listOf("العشر الأوائل", "الأواسط", "الأواخر"), ten, { ten = it }, background = palette.card, thumb = palette.thumb, onThumb = palette.accent)
             Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Text("اليوم", Modifier.weight(1f).padding(start = 40.dp), 14.sp, FontWeight.Medium, palette.muted)
-                Text("الفجر", Modifier.width(64.dp), 14.sp, FontWeight.Medium, palette.muted, TextAlign.Center)
-                Text("الإفطار", Modifier.width(64.dp), 14.sp, FontWeight.Medium, palette.muted, TextAlign.Center)
+                Text("الفجر", Modifier.width(66.dp), 14.sp.upTo(1.3f), FontWeight.Medium, palette.muted, TextAlign.Center)
+                Text("الإفطار", Modifier.width(66.dp), 14.sp.upTo(1.3f), FontWeight.Medium, palette.muted, TextAlign.Center)
             }
             for (n in ten * 10 + 1..minOf(ten * 10 + 10, length)) {
                 val date = first.plusDays(n - 1)
@@ -124,8 +126,8 @@ fun RamadanScreen(settings: Settings) {
                 ) {
                     Text("$n", Modifier.width(40.dp), 17.sp, FontWeight.SemiBold, palette.accent)
                     Text("${Words.weekday(date)} ${Words.dayAndMonth(date)}", Modifier.weight(1f), 15.sp, if (isToday) FontWeight.SemiBold else FontWeight.Normal)
-                    Text(bare(times[Prayer.FAJR]), Modifier.width(64.dp), 17.sp, align = TextAlign.Center)
-                    Text(bare(times[Prayer.MAGHRIB]), Modifier.width(64.dp), 17.sp, FontWeight.SemiBold, palette.amber, TextAlign.Center)
+                    Text(bare(times[Prayer.FAJR]), Modifier.width(66.dp), 17.sp.upTo(1.3f), align = TextAlign.Center)
+                    Text(bare(times[Prayer.MAGHRIB]), Modifier.width(66.dp), 17.sp.upTo(1.3f), FontWeight.SemiBold, palette.amber, TextAlign.Center)
                 }
             }
             Text("الموعد متوقع بالحساب، ويثبت برؤية الهلال.", Modifier.fillMaxWidth().padding(top = 14.dp), 13.sp, color = palette.muted, align = TextAlign.Center)
