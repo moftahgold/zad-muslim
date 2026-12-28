@@ -1,0 +1,137 @@
+package com.zadalmuslim.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zadalmuslim.app.MainActivity
+import com.zadalmuslim.app.R
+import com.zadalmuslim.app.alarm.Alarms
+import com.zadalmuslim.app.alarm.Events
+import com.zadalmuslim.app.data.Adhkar
+import com.zadalmuslim.app.data.Night
+import com.zadalmuslim.app.data.Settings
+import com.zadalmuslim.app.data.Surahs
+import com.zadalmuslim.app.zad
+
+/** Changes a setting. When it decides when the phone speaks up, the alarms follow at once. */
+@Composable
+fun rememberChange(): ((Settings) -> Settings) -> Unit {
+    val context = LocalContext.current
+    return androidx.compose.runtime.remember(context) {
+        { change ->
+            val store = context.zad.settings
+            val before = store.current
+            val after = store.update(change)
+            if (before.alerts != after.alerts || before.calculation != after.calculation || before.home != after.home || before.clock24 != after.clock24) {
+                Alarms.armAll(context)
+                if (before.alerts.silence != after.alerts.silence) Events.catchUp(context, System.currentTimeMillis(), started = false)
+            }
+        }
+    }
+}
+
+@Composable
+fun NightButton() {
+    val change = rememberChange()
+    val dark = palette.dark
+    RoundButton(if (dark) R.drawable.ic_sun else R.drawable.ic_moon, if (dark) "الوضع النهاري" else "الوضع الليلي", {
+        change { it.copy(night = if (dark) Night.LIGHT else Night.DARK) }
+    })
+}
+
+@Composable
+fun ZadRoot(request: String?, onRequestDone: () -> Unit) {
+    val context = LocalContext.current
+    val settings by context.zad.settings.flow.collectAsStateWithLifecycle()
+    val dark = isNight(settings.night)
+    val activity = LocalActivity.current
+    SideEffect {
+        activity?.window?.let {
+            WindowCompat.getInsetsController(it, it.decorView).run {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
+    ZadTheme(dark) {
+        if (!settings.introDone) {
+            IntroScreen(settings)
+            return@ZadTheme
+        }
+        val nav = rememberSaveable(saver = Nav.saver) { Nav(mutableStateListOf(Screen.HOME to 0)) }
+        LaunchedEffect(request) {
+            when (request) {
+                null -> return@LaunchedEffect
+                MainActivity.OPEN_MORNING -> nav.open(Screen.READER, Adhkar.load(context).morning.index)
+                MainActivity.OPEN_EVENING -> nav.open(Screen.READER, Adhkar.load(context).evening.index)
+                MainActivity.OPEN_KAHF -> nav.open(Screen.QURAN, Surahs.firstPage[Surahs.KAHF - 1])
+            }
+            onRequestDone()
+        }
+        BackHandler(nav.canGoBack) { nav.back() }
+        FollowLocation(settings)
+        CompositionLocalProvider(LocalNav provides nav) {
+            Column(Modifier.fillMaxSize().background(palette.ground)) {
+                val saved = rememberSaveableStateHolder()
+                AnimatedContent(
+                    nav.now, Modifier.weight(1f),
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                    label = "screen",
+                ) { (screen, argument) ->
+                    saved.SaveableStateProvider("$screen $argument") { Box(Modifier.fillMaxSize()) { Show(screen, argument, settings) } }
+                }
+                if (nav.now.first in TABS) BottomBar(nav.now.first, nav::tab)
+            }
+        }
+    }
+}
+
+private val TABS = setOf(Screen.HOME, Screen.QIBLA, Screen.ADHKAR, Screen.MOSQUES)
+
+@Composable
+private fun Show(screen: Screen, argument: Int, settings: Settings) {
+    val context = LocalContext.current
+    val nav = LocalNav.current
+    val change = rememberChange()
+    val progress by context.zad.progress.flow.collectAsStateWithLifecycle()
+    when (screen) {
+        Screen.HOME -> HomeScreen(settings, progress) { prayer ->
+            change { s -> s.copy(alerts = s.alerts.copy(bells = s.alerts.bells.mapIndexed { i, on -> if (i == prayer.ordinal) !on else on })) }
+        }
+        Screen.QURAN -> QuranScreen(progress, argument)
+        Screen.QIBLA -> QiblaScreen(settings)
+        Screen.ADHKAR -> AdhkarScreen(settings, progress)
+        Screen.MOSQUES -> MosquesScreen(settings)
+        Screen.READER -> ReaderScreen(argument, progress)
+        Screen.TASBIH -> TasbihScreen(progress)
+        Screen.TRACK -> TrackScreen(progress)
+        Screen.RAMADAN -> RamadanScreen(settings)
+        Screen.SETTINGS -> SettingsScreen(settings)
+        Screen.ALERTS -> AlertsScreen(settings)
+        Screen.SOUND -> SoundScreen(settings)
+        Screen.CITY -> CityScreen(settings, onDone = nav::back)
+        Screen.MATCH -> MatchScreen(settings)
+        Screen.PHONE -> PhoneScreen()
+        Screen.PRIVACY -> PrivacyScreen()
+    }
+}
