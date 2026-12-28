@@ -60,10 +60,12 @@ object Reminder {
 
     fun show(context: Context, event: Event) {
         val chapterEvent = event.type == EventType.MORNING || event.type == EventType.EVENING
-        val usable = unlocked(context)
+        // During the adhan a bubble would cover its buttons.
+        val adhan = AdhanService.flow.value?.playing == true
+        val usable = unlocked(context) && !adhan
         // The notification stays for a locked phone. Over an open one the bubble is enough.
         if (chapterEvent && !(usable && allowed(context))) Notices.adhkar(context, event.type)
-        if (!allowed(context) || !userUnlocked(context) || (!chapterEvent && !usable)) return
+        if (adhan || !allowed(context) || !userUnlocked(context) || (!chapterEvent && !usable)) return
         when (event.type) {
             EventType.MORNING, EventType.EVENING -> chapter(context, event.type == EventType.MORNING)
             EventType.SALAWAT -> open(context, Content.Short("يوم الجمعة", SALAWAT))
@@ -87,6 +89,13 @@ object Reminder {
             Log.w("Reminder", "bubble refused", e)
             null
         }
+    }
+
+    /** Takes the bubble off the screen of the adhan. Morning and evening adhkar go on waiting in a notification. */
+    fun makeWay(context: Context) {
+        val waiting = bubble?.content as? Content.Reading
+        close()
+        if (waiting != null) Notices.adhkar(context, if (waiting.morning) EventType.MORNING else EventType.EVENING)
     }
 
     fun close() {
@@ -119,7 +128,7 @@ object Reminder {
 /** Drawn with plain views: it lives outside any activity, and must be light enough for a sleeping phone. */
 internal class Bubble(
     private val context: Context,
-    private val content: Reminder.Content,
+    val content: Reminder.Content,
     private val onClose: () -> Unit,
 ) {
     private val windows = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager

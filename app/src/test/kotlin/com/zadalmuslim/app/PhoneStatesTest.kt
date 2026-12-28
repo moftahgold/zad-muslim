@@ -68,7 +68,11 @@ open class PhoneStatesTest {
     }
 
     @After
-    fun tidy() = Reminder.close()
+    fun tidy() {
+        Reminder.close()
+        // Many tests only ask for the adhan. Without this it would count as playing in the next one.
+        Robolectric.buildService(AdhanService::class.java).create().destroy()
+    }
 
     private fun armed(): List<Event> = shadowOf(alarms).scheduledAlarms.mapNotNull { alarm ->
         shadowOf(alarm.operation).savedIntent?.let(Alarms::eventOf)
@@ -311,6 +315,47 @@ open class PhoneStatesTest {
             assertFalse(it.get().isFinishing)
         }
         assertTrue("opening the app arms the alarms", armed().any { it.type == EventType.ADHAN })
+    }
+
+    @Test
+    fun `no bubble stays over the adhan`() {
+        ShadowSettings.setCanDrawOverlays(true)
+        ring(event(EventType.EVENING))
+        assertEquals(2, windows())
+        ring(event(EventType.ADHAN, Prayer.MAGHRIB.ordinal))
+        val service = Robolectric.buildService(AdhanService::class.java, startedAdhan()).create().startCommand(0, 1)
+        assertEquals(0, windows())
+        assertTrue("still waiting", "أذكار المساء" in titles())
+        ring(event(EventType.EVENING))
+        assertEquals(0, windows())
+        service.destroy()
+        ring(event(EventType.EVENING))
+        assertEquals(2, windows())
+    }
+
+    @Test
+    fun `an adhan that nobody stopped lets the phone sleep, and its screen is gone before the next one`() {
+        fun lit(activity: AdhanActivity) = activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+        // The clock of the test runs ahead while the screen is drawn.
+        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(400_000, 0) }
+        ring(event(EventType.ADHAN, Prayer.ISHA.ordinal))
+        val start = requireNotNull(startedAdhan())
+        val adhan = requireNotNull(Alarms.eventOf(start))
+        val service = Robolectric.buildService(AdhanService::class.java, start).create().startCommand(0, 1)
+        val screen = Robolectric.buildActivity(AdhanActivity::class.java, AdhanActivity.intent(app, adhan)).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(lit(screen.get()))
+        // The power button in the middle of it: the screen is still there to stop the adhan.
+        screen.pause().stop()
+        assertFalse(screen.get().isFinishing)
+        screen.restart().start().resume()
+        service.withIntent(Intent(app, AdhanService::class.java).setAction(AdhanService.STOP)).startCommand(0, 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(lit(screen.get()))
+        assertFalse(screen.get().isFinishing)
+        screen.pause().stop()
+        assertTrue(screen.get().isFinishing)
+        service.destroy()
     }
 
     @Test

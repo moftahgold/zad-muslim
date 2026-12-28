@@ -84,6 +84,7 @@ class AdhanService : Service() {
             return
         }
         release()
+        Reminder.makeWay(this)
         wake = (getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "zad:adhan").apply { acquire(LONGEST) }
         if (!takeFocus()) {
@@ -212,6 +213,7 @@ class AdhanService : Service() {
 
     override fun onDestroy() {
         release()
+        state.value = state.value?.copy(playing = false)
         super.onDestroy()
     }
 
