@@ -24,6 +24,7 @@ object Events {
             EventType.KAHF -> if (delivery == Delivery.FULL) Notices.kahf(context)
             EventType.SILENCE_ON -> if (delivery == Delivery.FULL) Silence.begin(context, event.until)
             EventType.SILENCE_OFF -> Silence.end(context)
+            EventType.SUHOOR -> if (delivery == Delivery.FULL) Notices.suhoor(context)
             EventType.NEW_DAY -> Unit
         }
     }

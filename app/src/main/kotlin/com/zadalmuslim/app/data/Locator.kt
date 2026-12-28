@@ -1,0 +1,81 @@
+package com.zadalmuslim.app.data
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import android.os.CancellationSignal
+import androidx.core.location.LocationManagerCompat
+import com.zadalmuslim.core.MINUTE_MS
+import com.zadalmuslim.core.Place
+import com.zadalmuslim.core.Qibla
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** Where the phone is, from the system itself, so it also works on phones without Google services. */
+object Locator {
+    const val PERMISSION = Manifest.permission.ACCESS_COARSE_LOCATION
+
+    fun allowed(context: Context): Boolean =
+        context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    fun switchedOn(context: Context): Boolean = LocationManagerCompat.isLocationEnabled(manager(context))
+
+    /** Null when the phone does not know, for example in airplane mode right after a restart. */
+    @SuppressLint("MissingPermission")
+    suspend fun find(context: Context): Place? {
+        if (!allowed(context)) return null
+        val manager = manager(context)
+        val sources = sources(manager)
+        return try {
+            val known = sources.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
+            if (known != null && abs(System.currentTimeMillis() - known.time) < 10 * MINUTE_MS) return known.place
+            val fresh = sources.firstNotNullOfOrNull { source ->
+                withTimeoutOrNull(12_000) { ask(context, manager, source) }
+            }
+            (fresh ?: known)?.place
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
+    /** The city for a place. The place itself is kept, because a big city is wider than a minute of sun. */
+    suspend fun home(context: Context, place: Place): Home = withContext(Dispatchers.IO) {
+        Cities.load(context).nearest(place).home.copy(place = place)
+    }
+
+    /** Below this the times do not change, so there is nothing to update. */
+    fun isNear(a: Place, b: Place): Boolean = Qibla.distanceKm(a, b) < 3
+
+    @SuppressLint("MissingPermission")
+    private suspend fun ask(context: Context, manager: LocationManager, source: String): Location? =
+        suspendCancellableCoroutine { waiting ->
+            val cancel = CancellationSignal()
+            waiting.invokeOnCancellation { cancel.cancel() }
+            LocationManagerCompat.getCurrentLocation(manager, source, cancel, context.mainExecutorCompat()) {
+                if (waiting.isActive) waiting.resume(it)
+            }
+        }
+
+    private fun sources(manager: LocationManager): List<String> = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+        add(LocationManager.NETWORK_PROVIDER)
+    }.filter { LocationManagerCompat.hasProvider(manager, it) && manager.isProviderEnabled(it) }
+
+    private fun Context.mainExecutorCompat() = androidx.core.content.ContextCompat.getMainExecutor(this)
+
+    private fun manager(context: Context) = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+
+    /** Rounded to about a kilometre. The times do not need more, and nothing finer is stored. */
+    private val Location.place: Place get() = Place(round(latitude), round(longitude))
+
+    private fun round(degrees: Double) = (degrees * 100).roundToInt() / 100.0
+}

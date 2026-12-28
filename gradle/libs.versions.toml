@@ -1,9 +1,10 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"
-composeBom = "2026.12.00"
+# The last versions of Compose and core that run on Android 6. Later ones need Android 7.
+composeBom = "2026.09.00"
 activity = "1.13.1"
-core = "1.20.0"
+core = "1.19.1"
 lifecycle = "2.11.1"
 junit = "4.13.2"
 adhan = "1.2.1"

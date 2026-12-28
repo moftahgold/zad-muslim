@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -363,7 +364,7 @@ fun VolumeSlider(percent: Int, onChange: (Int) -> Unit, modifier: Modifier = Mod
                 detectTapGestures { change(step(it.x, size.width.toFloat())); done() }
             }
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectHorizontalDragGestures(onDragEnd = { done() }, onDragCancel = { done() }) { p, _ ->
+                detectHorizontalDragGestures(onDragEnd = { done() }, onDragCancel = { done() }) { p, _ ->
                     p.consume()
                     change(step(p.position.x, size.width.toFloat()))
                 }

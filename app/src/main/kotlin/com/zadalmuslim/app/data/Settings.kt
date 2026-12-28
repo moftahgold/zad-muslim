@@ -13,6 +13,7 @@ import com.zadalmuslim.core.Planner
 import com.zadalmuslim.core.Prayer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONObject
 import java.util.TimeZone
 
 enum class Night { SYSTEM, LIGHT, DARK }
@@ -59,7 +60,7 @@ data class Settings(
 
     fun soundFor(prayer: Prayer?): AdhanSound = fajrSound.takeIf { prayer == Prayer.FAJR } ?: sound
 
-    val planner: Planner get() = Planner(home.place, home.zone, calculation, alerts)
+    val planner: Planner get() = Planner(home.place, home.zone, calculation, alerts, hijriShift)
 }
 
 /**
@@ -81,6 +82,64 @@ class SettingsStore(context: Context) {
             state.value = next
         }
         return next
+    }
+
+    /** Every stored value with its type, so that it can be put back as it was. */
+    fun export(): String {
+        prefs.edit(commit = true) { write(state.value) }
+        val out = JSONObject()
+        for ((key, value) in prefs.all) {
+            val type = when (value) {
+                is Boolean -> "b"
+                is Int -> "i"
+                is Float -> "f"
+                is String -> "s"
+                else -> continue
+            }
+            out.put("$type:$key", if (value is Float) value.toDouble() else value)
+        }
+        return out.toString()
+    }
+
+    /** Values that make no sense are left out by [read], and a copy without a place is refused. */
+    @Synchronized
+    fun import(copy: JSONObject): Boolean {
+        val before = state.value
+        prefs.edit(commit = true) {
+            clear()
+            for (typed in copy.keys()) {
+                val key = typed.substringAfter(':')
+                when (typed.substringBefore(':')) {
+                    "b" -> putBoolean(key, copy.optBoolean(typed))
+                    "i" -> putInt(key, copy.optInt(typed))
+                    "f" -> putFloat(key, copy.optDouble(typed, 0.0).toFloat())
+                    "s" -> putString(key, copy.optString(typed))
+                }
+            }
+        }
+        val restored = try {
+            read(prefs)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        // A recording is not part of the copy, so a sound that needs one goes back to the built in tone.
+        val next = restored?.let { it.copy(sound = it.sound.builtin(before.sound), fajrSound = it.fajrSound?.builtin(before.fajrSound)) }
+        prefs.edit(commit = true) {
+            clear()
+            write(next ?: before)
+        }
+        state.value = next ?: before
+        return next != null
+    }
+
+    private fun AdhanSound.builtin(here: AdhanSound?): AdhanSound =
+        if (id == AdhanSound.CUSTOM) here?.takeIf { it.id == AdhanSound.CUSTOM } ?: AdhanSound() else this
+
+    /** Forgets everything, as if the app was just installed. */
+    @Synchronized
+    fun wipe(context: Context) {
+        prefs.edit(commit = true) { clear() }
+        state.value = Settings(home = Cities.guessHome(context))
     }
 
     private fun read(p: SharedPreferences): Settings? {
@@ -112,6 +171,8 @@ class SettingsStore(context: Context) {
                 silence = p.getBoolean("silence", alerts.silence),
                 silenceAfter = p.getInt("silenceAfter", alerts.silenceAfter),
                 silenceFor = p.getInt("silenceFor", alerts.silenceFor),
+                suhoor = p.getBoolean("suhoor", alerts.suhoor),
+                suhoorBefore = p.getInt("suhoorBefore", alerts.suhoorBefore),
             ),
             sound = p.sound("sound") ?: AdhanSound(),
             fajrSound = p.sound("fajrSound"),
@@ -147,6 +208,8 @@ class SettingsStore(context: Context) {
         putBoolean("silence", s.alerts.silence)
         putInt("silenceAfter", s.alerts.silenceAfter)
         putInt("silenceFor", s.alerts.silenceFor)
+        putBoolean("suhoor", s.alerts.suhoor)
+        putInt("suhoorBefore", s.alerts.suhoorBefore)
         putString("sound", s.sound.id)
         putString("soundName", s.sound.customName)
         putString("fajrSound", s.fajrSound?.id)

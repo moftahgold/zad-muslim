@@ -10,6 +10,8 @@ import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.sqrt
 
+private val ARABIC: Locale = Locale.forLanguageTag("ar")
+
 class City(
     val arabic: String,
     val latin: String,
@@ -20,7 +22,7 @@ class City(
 ) {
     val name: String get() = arabic.ifEmpty { latin }
     val home: Home get() = Home(name, country, place, zoneId)
-    val countryName: String get() = Locale("ar", country).getDisplayCountry(Locale("ar"))
+    val countryName: String get() = Locale.Builder().setRegion(country).build().getDisplayCountry(ARABIC)
 }
 
 /**

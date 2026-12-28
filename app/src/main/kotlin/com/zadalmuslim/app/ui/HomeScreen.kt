@@ -172,7 +172,8 @@ private fun ArchPicture(prayer: Prayer, modifier: Modifier) {
     Canvas(modifier.clearAndSetSemantics {}) {
         val unit = artScale(size.width / density) * density
         // Stands on the sheet, whatever the height of the status bar.
-        withTransform({ translate(0f, size.height - 256f * unit - 44.dp.toPx() + 0f); scale(unit, unit, Offset.Zero) }) {
+        val top = size.height - 256f * unit - 44.dp.toPx()
+        withTransform({ translate(0f, top); scale(unit, unit, Offset.Zero) }) {
             drawArch(colors, Art.arch(22f, 72f, 130f, 240f), Art.arch(22f, 72f, 130f, 240f, 6f)) {
                 withTransform({ translate(21f, 38f); scale(0.56f, 0.56f, Offset.Zero) }) {
                     withTransform({ translate(spot.x, spot.y) }) {

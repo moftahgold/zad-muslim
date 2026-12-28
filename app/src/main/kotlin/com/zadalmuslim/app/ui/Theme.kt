@@ -47,7 +47,12 @@ class Palette(
     val switchOn: Color,
     val switchOff: Color,
     val done: Color,
-)
+) {
+    fun withGround(color: Color) = Palette(
+        dark, sky, pattern, gold, pill, color, ink, muted, line, card, thumb, accent, tint, amber, amberCard, button, onButton, nav, dome,
+        ringQuran, ringMorning, ringEvening, switchOn, switchOff, done,
+    )
+}
 
 val DayPalette = Palette(
     dark = false,

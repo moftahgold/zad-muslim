@@ -20,6 +20,9 @@ data class AlertSettings(
     val silence: Boolean = false,
     val silenceAfter: Int = 10,
     val silenceFor: Int = 20,
+    /** An alarm before Fajr on the days of Ramadan. */
+    val suhoor: Boolean = false,
+    val suhoorBefore: Int = 60,
 ) {
     companion object {
         val LEAD_RANGE = 0..60
@@ -28,12 +31,13 @@ data class AlertSettings(
         val KAHF_RANGE = 360..1020
         val SILENCE_AFTER_RANGE = 0..30
         val SILENCE_FOR_RANGE = 10..60
+        val SUHOOR_RANGE = 15..120
         const val FRIDAY_SILENCE = 60
     }
 }
 
 enum class EventType {
-    LEAD, ADHAN, MORNING, EVENING, HOURLY, KAHF, SALAWAT, SILENCE_ON, SILENCE_OFF, NEW_DAY,
+    LEAD, ADHAN, MORNING, EVENING, HOURLY, KAHF, SALAWAT, SILENCE_ON, SILENCE_OFF, NEW_DAY, SUHOOR,
 }
 
 /**
@@ -59,6 +63,7 @@ class Planner(
     private val zone: TimeZone,
     private val calculation: CalculationSettings,
     private val alerts: AlertSettings,
+    private val hijriShift: Int = 0,
 ) {
     private val cache = HashMap<CivilDate, DayTimes>()
 
@@ -124,6 +129,10 @@ class Planner(
         if (alerts.morning) add(EventType.MORNING, times[Prayer.FAJR] + alerts.morningAfterFajr * MINUTE_MS)
         if (alerts.evening) add(EventType.EVENING, times[Prayer.ASR] + alerts.eveningAfterAsr * MINUTE_MS)
 
+        if (alerts.suhoor && Hijri.from(date, hijriShift).month == Hijri.RAMADAN) {
+            add(EventType.SUHOOR, times[Prayer.FAJR] - alerts.suhoorBefore * MINUTE_MS)
+        }
+
         if (alerts.hourly) {
             for (hour in 0..23) {
                 val at = date.atMinuteOfDay(hour * 60, zone)
@@ -188,6 +197,7 @@ enum class Delivery {
                     late <= NOTICE_WINDOW -> NOTICE
                     else -> DROP
                 }
+                EventType.SUHOOR -> if (late <= 20 * MINUTE_MS) FULL else DROP
                 EventType.LEAD -> if (late <= 4 * MINUTE_MS) FULL else DROP
                 EventType.MORNING, EventType.EVENING, EventType.KAHF ->
                     if (late <= 90 * MINUTE_MS) FULL else DROP

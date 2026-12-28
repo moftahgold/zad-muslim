@@ -12,7 +12,9 @@ val signing = Properties().apply {
 
 android {
     namespace = "com.zadalmuslim.app"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.zadalmuslim.app"

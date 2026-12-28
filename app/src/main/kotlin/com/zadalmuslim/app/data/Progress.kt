@@ -95,9 +95,17 @@ class Progress(context: Context) {
 
     fun export(): String = write(state.value)
 
-    fun import(text: String) {
+    /** False when [text] is not a copy that this app made. */
+    fun import(text: String): Boolean {
+        if (!isCopy(text)) return false
         val restored = parse(text)
         update { restored.onDay(today()) }
+        return true
+    }
+
+    fun wipe() {
+        prefs.edit(commit = true) { clear() }
+        state.value = ProgressState()
     }
 
     companion object {
@@ -116,6 +124,12 @@ class Progress(context: Context) {
             .put("tasbih", JSONArray(listOf(s.tasbih.kind, s.tasbih.count, s.tasbih.today, if (s.tasbih.vibrate) 1 else 0)))
             .put("textSize", s.textSize)
             .toString()
+
+        private fun isCopy(text: String): Boolean = try {
+            JSONObject(text).run { has("day") && has("marks") && has("tasbih") }
+        } catch (_: org.json.JSONException) {
+            false
+        }
 
         fun parse(text: String?): ProgressState {
             if (text == null) return ProgressState()
@@ -143,9 +157,9 @@ class Progress(context: Context) {
 
         private fun JSONArray?.ints(): List<Int> = if (this == null) emptyList() else List(length()) { getInt(it) }
 
-        private fun <T> JSONObject?.entries(get: JSONObject.(String) -> T): Map<String, T> {
+        private fun <T : Any> JSONObject?.entries(get: JSONObject.(String) -> T): Map<String, T> {
             if (this == null) return emptyMap()
-            return keys().asSequence().associateWith { get(it) }
+            return keys().asSequence().associateWith { key -> get(this, key) }
         }
     }
 }

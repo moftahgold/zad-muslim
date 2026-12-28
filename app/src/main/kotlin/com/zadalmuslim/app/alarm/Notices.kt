@@ -30,6 +30,7 @@ object Notices {
     private const val ADHKAR_ID = 3
     private const val KAHF_ID = 4
     private const val PLACE_ID = 5
+    private const val SUHOOR_ID = 6
 
     private const val ADHAN = "adhan"
     private const val ADHAN_SOUND = "adhan_sound"
@@ -128,6 +129,25 @@ object Notices {
         )
     }
 
+    /** Rings until the user answers it. */
+    fun suhoor(context: Context) {
+        val settings = context.zad.settings.current
+        val (_, fajr) = settings.planner.next(System.currentTimeMillis())
+        post(
+            context, SUHOOR_ID,
+            builder(context, ADHAN_SOUND)
+                .setContentTitle("وقت السحور")
+                .setContentText("أذان الفجر ${time(context, fajr)}")
+                .setSound(toneUri(context), android.media.AudioManager.STREAM_ALARM)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setTimeoutAfter(10 * MINUTE_MS)
+                .setContentIntent(app(context))
+                .setAutoCancel(true),
+            insistent = true,
+        )
+    }
+
     fun sunrise(context: Context, event: Event) = post(
         context, ADHAN_ID,
         builder(context, LEAD)
@@ -218,8 +238,11 @@ object Notices {
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 
     @SuppressLint("MissingPermission")
-    private fun post(context: Context, id: Int, builder: NotificationCompat.Builder) {
-        if (allowed(context)) NotificationManagerCompat.from(context).notify(id, builder.build())
+    private fun post(context: Context, id: Int, builder: NotificationCompat.Builder, insistent: Boolean = false) {
+        if (!allowed(context)) return
+        val notice = builder.build()
+        if (insistent) notice.flags = notice.flags or Notification.FLAG_INSISTENT
+        NotificationManagerCompat.from(context).notify(id, notice)
     }
 
     fun allowed(context: Context): Boolean {

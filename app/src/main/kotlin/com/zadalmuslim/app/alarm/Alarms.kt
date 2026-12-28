@@ -50,6 +50,15 @@ object Alarms {
         set(context, at, pending(context, SNOOZE_ID, intent), urgent = true)
     }
 
+    /** A real adhan in [delay] milliseconds, so that the user can see and hear that it comes on their phone. */
+    fun tryOut(context: Context, delay: Long) {
+        val settings = context.zad.settings.current
+        val now = System.currentTimeMillis()
+        val (prayer, at) = settings.planner.next(now)
+        val event = Event(EventType.ADHAN, now + delay, CivilDate.at(at, settings.home.zone), prayer.ordinal)
+        set(context, event.at, pending(context, TRY_ID, event.intent().setAction(ACTION_SNOOZE)), urgent = true)
+    }
+
     private fun set(context: Context, at: Long, action: PendingIntent, urgent: Boolean) {
         val manager = manager(context)
         try {
@@ -68,7 +77,8 @@ object Alarms {
         }
     }
 
-    private val EventType.isUrgent: Boolean get() = this == EventType.ADHAN || this == EventType.LEAD
+    private val EventType.isUrgent: Boolean get() = 
+        this == EventType.ADHAN || this == EventType.LEAD || this == EventType.SUHOOR
 
     private fun Event.intent(): Intent = Intent(ACTION_EVENT)
         .putExtra("type", type.name)
@@ -111,4 +121,5 @@ object Alarms {
     private fun manager(context: Context) = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
     private const val SNOOZE_ID = 1_000_000
+    private const val TRY_ID = 1_000_001
 }

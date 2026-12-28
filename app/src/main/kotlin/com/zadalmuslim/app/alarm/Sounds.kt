@@ -55,6 +55,11 @@ object Sounds {
         }
     }
 
+    fun removeCustom(context: Context) {
+        customFile(context, fajr = true).delete()
+        customFile(context, fajr = false).delete()
+    }
+
     /** Opens the chosen sound, or the built in tone if the recording is gone or broken. */
     fun open(context: Context, sound: AdhanSound, fajr: Boolean, player: MediaPlayer) {
         val file = customFile(context, fajr)

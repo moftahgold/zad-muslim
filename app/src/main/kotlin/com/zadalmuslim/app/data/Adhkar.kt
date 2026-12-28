@@ -18,6 +18,9 @@ class Adhkar private constructor(val groups: List<String>, val chapters: List<Ch
         @Volatile
         private var loaded: Adhkar? = null
 
+        /** Loaded already, so that a screen can show it at once. */
+        val ready: Adhkar? get() = loaded
+
         fun load(context: Context): Adhkar = loaded ?: synchronized(this) {
             loaded ?: read(context).also { loaded = it }
         }
@@ -32,6 +35,6 @@ class Adhkar private constructor(val groups: List<String>, val chapters: List<Ch
             return Adhkar(root.getJSONArray("groups").map(JSONArray::getString), chapters)
         }
 
-        private fun <T> JSONArray.map(get: JSONArray.(Int) -> T): List<T> = List(length()) { get(it) }
+        private fun <T : Any> JSONArray.map(get: JSONArray.(Int) -> T): List<T> = List(length()) { i -> get(this, i) }
     }
 }
