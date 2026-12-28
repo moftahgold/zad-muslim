@@ -136,7 +136,7 @@ private fun Controls(
     Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             when {
-                playing -> Sounds.name(settings.soundFor(prayer))
+                playing -> Sounds.name(Sounds.at(prayer, settings))
                 state?.snoozedTo?.let { it > 0 } == true -> "سنذكّرك ${Words.clock(state.snoozedTo, settings.home.zone, settings.clock24)}"
                 else -> "الأذان متوقف"
             },

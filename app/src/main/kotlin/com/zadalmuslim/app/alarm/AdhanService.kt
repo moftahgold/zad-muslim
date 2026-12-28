@@ -22,7 +22,6 @@ import com.zadalmuslim.app.data.deviceProtected
 import com.zadalmuslim.app.zad
 import com.zadalmuslim.core.Event
 import com.zadalmuslim.core.MINUTE_MS
-import com.zadalmuslim.core.Prayer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
@@ -71,12 +70,10 @@ class AdhanService : Service() {
     private fun begin(event: Event) {
         this.event = event
         val settings = zad.settings.current
-        val sound = settings.soundFor(event.prayer)
-        val ownFajr = event.prayer == Prayer.FAJR && settings.fajrSound != null
         // The notification first: the system allows a few seconds for it, and it opens the screen.
         try {
             ServiceCompat.startForeground(
-                this, Notices.ADHAN_ID, Notices.playing(this, event, Sounds.name(sound)),
+                this, Notices.ADHAN_ID, Notices.playing(this, event, Sounds.name(Sounds.at(event.prayer, settings))),
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
             )
         } catch (e: RuntimeException) {
@@ -96,7 +93,7 @@ class AdhanService : Service() {
         try {
             player = MediaPlayer().apply {
                 setAudioAttributes(attributes)
-                Sounds.open(this@AdhanService, sound, ownFajr, this)
+                Sounds.open(this@AdhanService, event.prayer, settings, this)
                 setOnCompletionListener { finish() }
                 setOnErrorListener { _, _, _ -> finish(); true }
             }

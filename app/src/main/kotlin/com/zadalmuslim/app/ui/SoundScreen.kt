@@ -45,6 +45,7 @@ import com.zadalmuslim.app.R
 import com.zadalmuslim.app.alarm.Sounds
 import com.zadalmuslim.app.data.AdhanSound
 import com.zadalmuslim.app.data.Settings
+import com.zadalmuslim.core.Prayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -60,7 +61,7 @@ private class Preview(private val context: android.content.Context) {
         private set
     private var player: MediaPlayer? = null
 
-    fun toggle(sound: AdhanSound, fajr: Boolean) {
+    fun toggle(sound: AdhanSound, fajr: Boolean, ownFajr: Boolean = fajr) {
         val again = playing == sound
         stop()
         if (again) return
@@ -69,7 +70,7 @@ private class Preview(private val context: android.content.Context) {
             fresh.setAudioAttributes(
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
             )
-            Sounds.open(context, sound, fajr, fresh)
+            Sounds.open(context, sound, fajr, ownFajr, fresh)
             fresh.setOnCompletionListener { stop() }
             fresh.start()
             player = fresh
@@ -101,7 +102,10 @@ fun SoundScreen(settings: Settings) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("") }
     val fajr = tab == 1
-    val chosen = if (fajr) settings.fajrSound ?: settings.sound else settings.sound
+    val chosen = Sounds.at(if (fajr) Prayer.FAJR else null, settings)
+    // With an adhan of the app for the others, Fajr has its own from the start.
+    val canFollow = fajr && Sounds.find(settings.sound)?.fajr == null
+    val follows = canFollow && settings.fajrSound == null
     val preview = remember { Preview(context) }
     DisposableEffect(Unit) { onDispose(preview::stop) }
     LaunchedEffect(preview.playing) {
@@ -135,7 +139,7 @@ fun SoundScreen(settings: Settings) {
 
     Page("صوت الأذان", nav::back, 300.dp, hero = {
         Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 76.dp, bottom = 22.dp)) {
-            Switcher(listOf("كل الصلوات", "أذان الفجر"), tab, {
+            Switcher(listOf("الصلوات", "أذان الفجر"), tab, {
                 preview.stop()
                 message = ""
                 tab = it
@@ -144,11 +148,19 @@ fun SoundScreen(settings: Settings) {
                 val on = preview.playing == chosen
                 RoundButton(
                     if (on) R.drawable.ic_pause else R.drawable.ic_play, if (on) "أوقف" else "استمع إلى ${Sounds.name(chosen)}",
-                    { preview.toggle(chosen, fajr) }, background = palette.button, color = palette.onButton, size = 72.dp, iconSize = 30.dp,
+                    { preview.toggle(chosen, fajr, ownFajr = fajr && !follows) }, background = palette.button, color = palette.onButton, size = 72.dp, iconSize = 30.dp,
                 )
                 Column(Modifier.weight(1f)) {
                     Text(Sounds.name(chosen), size = 21.sp, weight = FontWeight.SemiBold, maxLines = 1)
-                    Text(if (fajr && settings.fajrSound == null) "مثل باقي الصلوات" else if (fajr) "للفجر وحده" else "لكل الصلوات", size = 15.sp)
+                    Text(
+                        when {
+                            follows -> "مثل باقي الصلوات"
+                            fajr -> "للفجر وحده"
+                            Sounds.at(Prayer.FAJR, settings) != settings.sound -> "للظهر والعصر والمغرب والعشاء"
+                            else -> "لكل الصلوات"
+                        },
+                        size = 15.sp,
+                    )
                 }
             }
             ProgressLine(preview.part, Modifier.padding(top = 18.dp), track = palette.ground)
@@ -156,13 +168,13 @@ fun SoundScreen(settings: Settings) {
     }) {
         section("list") {
             Card {
-                if (fajr) {
-                    SoundRow("مثل باقي الصلوات", Sounds.name(settings.sound), settings.fajrSound == null, false, { choose(null) }) {
-                        preview.toggle(settings.sound, false)
+                if (canFollow) {
+                    SoundRow("مثل باقي الصلوات", Sounds.name(settings.sound), follows, false, { choose(null) }) {
+                        preview.toggle(settings.sound, fajr = true, ownFajr = false)
                     }
                 }
-                val current = if (fajr) settings.fajrSound else settings.sound
-                for (sound in Sounds.builtin) {
+                val current = chosen.takeUnless { follows }
+                for (sound in Sounds.builtin(fajr)) {
                     val value = AdhanSound(sound.id)
                     SoundRow(sound.name, sound.about, current?.id == sound.id, preview.playing == value, { choose(value) }) { preview.toggle(value, fajr) }
                 }
@@ -222,7 +234,7 @@ private fun SoundRow(name: String, about: String, on: Boolean, playing: Boolean,
             Icon(if (on) R.drawable.ic_check else R.drawable.ic_volume, 21.dp, palette.accent)
         }
         Column {
-            Text(name, size = 16.sp, weight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+            Text(name, size = 16.sp, weight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 2)
             Text(about, size = 13.sp, color = palette.muted)
         }
     }

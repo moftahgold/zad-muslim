@@ -27,7 +27,10 @@ data class Home(val city: String, val country: String, val place: Place, val zon
 data class AdhanSound(val id: String = DEFAULT, val customName: String = "") {
     companion object {
         const val CUSTOM = "custom"
-        const val DEFAULT = "tone_calm"
+        const val DEFAULT = "adhan_khalaf"
+
+        /** What everyone got while the app had no adhan. A phone that still has it moves to the adhan. */
+        const val OLD_DEFAULT = "tone_calm"
     }
 }
 
@@ -42,7 +45,7 @@ data class Settings(
     val hijriShift: Int = 0,
     val alerts: AlertSettings = AlertSettings(),
     val sound: AdhanSound = AdhanSound(),
-    /** The Fajr adhan has words of its own, so it can have its own recording. Null is the same as the others. */
+    /** The Fajr adhan has words of its own, so it can have its own recording. Null leaves it to the one of the others. */
     val fajrSound: AdhanSound? = null,
     /** Percent of the loudest the phone can do. */
     val volume: Int = 80,
@@ -57,8 +60,6 @@ data class Settings(
             asrRule ?: AsrRule.MAJORITY,
             adjustments,
         )
-
-    fun soundFor(prayer: Prayer?): AdhanSound = fajrSound.takeIf { prayer == Prayer.FAJR } ?: sound
 
     val planner: Planner get() = Planner(home.place, home.zone, calculation, alerts, hijriShift)
 }
@@ -122,7 +123,7 @@ class SettingsStore(context: Context) {
         } catch (_: IllegalArgumentException) {
             null
         }
-        // A recording is not part of the copy, so a sound that needs one goes back to the built in tone.
+        // A recording is not part of the copy, so a sound that needs one goes back to an adhan of the app.
         val next = restored?.let { it.copy(sound = it.sound.builtin(before.sound), fajrSound = it.fajrSound?.builtin(before.fajrSound)) }
         prefs.edit(commit = true) {
             clear()
@@ -222,7 +223,7 @@ class SettingsStore(context: Context) {
     }
 
     private fun SharedPreferences.sound(key: String): AdhanSound? =
-        getString(key, null)?.let { AdhanSound(it, getString("${key}Name", "").orEmpty()) }
+        getString(key, null)?.takeIf { it != AdhanSound.OLD_DEFAULT }?.let { AdhanSound(it, getString("${key}Name", "").orEmpty()) }
 
     private fun SharedPreferences.numbers(key: String, default: List<Int>): List<Int> =
         getString(key, null)?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == default.size } ?: default

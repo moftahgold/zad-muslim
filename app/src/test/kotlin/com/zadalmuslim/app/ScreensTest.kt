@@ -8,7 +8,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.zadalmuslim.app.data.Adhkar
 import com.zadalmuslim.app.data.Cities
@@ -59,7 +61,7 @@ class ScreensTest(private val look: String) {
         if (look == "huge") org.robolectric.RuntimeEnvironment.setFontScale(2f)
     }
 
-    private fun shot(name: String, waits: Int = 12, content: @Composable () -> Unit) {
+    private fun shot(name: String, waits: Int = 12, tap: String? = null, content: @Composable () -> Unit) {
         val only = System.getProperty("screens")
         Assume.assumeTrue(only.isNullOrEmpty() || name in only.split(','))
         compose.mainClock.autoAdvance = false
@@ -68,6 +70,7 @@ class ScreensTest(private val look: String) {
                 CompositionLocalProvider(LocalNav provides Nav(mutableStateListOf(Screen.HOME to 0)), content = content)
             }
         }
+        tap?.let { compose.onNodeWithText(it).performClick() }
         // What is read from files comes from other threads.
         repeat(waits) {
             compose.mainClock.advanceTimeBy(200)
@@ -99,6 +102,7 @@ class ScreensTest(private val look: String) {
     @Test fun settingsScreen() = shot("settings") { SettingsScreen(settings) }
     @Test fun alerts() = shot("alerts") { AlertsScreen(settings) }
     @Test fun sound() = shot("sound") { SoundScreen(settings) }
+    @Test fun soundFajr() = shot("soundFajr", tap = "أذان الفجر") { SoundScreen(settings) }
     @Test fun city() { Cities.load(app); shot("city") { CityScreen(settings) {} } }
     @Test fun match() = shot("match") { MatchScreen(settings.copy(adjustments = listOf(0, 0, 0, 2, 3, -1))) }
     @Test fun phone() = shot("phone") { PhoneScreen() }

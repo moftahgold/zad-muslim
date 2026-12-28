@@ -261,6 +261,8 @@ private fun WipePart() {
 private const val SOURCES =
     "المصحف: رسوم مجمع الملك فهد لطباعة المصحف الشريف، روايتا حفص وقالون، عن مشروع Quran.ws.\n" +
         "الأذكار: حصن المسلم، مع تخريج كل ذكر.\n" +
+        "أذان أحمد خلف وأذانه للفجر: تسجيلاته في github.com/nandxorandor/athan، رخصة CC BY 4.0، ضبطنا بدايتها ونهايتها وعلو صوتها.\n" +
+        "أذان عاقب عزيز: تسجيله في Wikimedia Commons، رخصة CC0.\n" +
         "المدن: GeoNames، رخصة CC BY 4.0.\n" +
         "المساجد: Overture Maps Foundation، وفيها بيانات Meta وMicrosoft وFoursquare، و© المساهمون في OpenStreetMap برخصة ODbL.\n" +
         "الشوارع: OpenFreeMap، © OpenMapTiles، © المساهمون في OpenStreetMap.\n" +
