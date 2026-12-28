@@ -65,6 +65,8 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
             test.maxHeapSize = "3g"
+            // Android 6 is tested with an older Robolectric: gradlew testDebugUnitTest -Probolectric=4.14.1 --tests '*Android6Test'
+            if (!project.hasProperty("robolectric")) test.filter.excludeTestsMatching("*Android6Test")
             // For example: -Dscreens=home,alerts -Dlooks=day
             for (name in listOf("screens", "looks", "pages")) System.getProperty(name)?.let { test.systemProperty(name, it) }
         }
@@ -88,7 +90,9 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)
-    testImplementation(libs.robolectric)
+    testImplementation(libs.robolectric) {
+        (project.findProperty("robolectric") as String?)?.let { old -> version { strictly(old) } }
+    }
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.compose.ui.test)
 }

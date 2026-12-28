@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -62,8 +61,8 @@ fun AlertsScreen(settings: Settings) {
     val canFloat = remember(visits) { Phone.canFloat(context) }
     val canSilence = remember(visits) { Phone.canSilence(context) }
 
-    Page("التنبيهات", nav::back, 392.dp, hero = {
-        Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Page("التنبيهات", nav::back, 404.dp, hero = {
+        Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 76.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Switcher(Prayer.prayers.map { it.arabic }, Prayer.prayers.indexOf(chosen), { chosen = Prayer.prayers[it] })
             val lead = alerts.leads[chosen.ordinal]
             val bell = alerts.bells[chosen.ordinal]
@@ -74,12 +73,12 @@ fun AlertsScreen(settings: Settings) {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 val square = RoundedCornerShape(14.dp)
                 RoundButton(R.drawable.ic_minus, "أنقص 5 دقائق", { move(-5) }, shape = square, size = 60.dp, enabled = lead > 0, background = palette.ground)
-                Row(Modifier.weight(1f), Arrangement.Center, Alignment.Bottom) {
+                Row(Modifier.weight(1f), Arrangement.Center) {
                     if (lead == 0) {
                         Text("بلا تنبيه", Modifier.padding(vertical = 18.dp), 30.sp, FontWeight.Light)
                     } else {
-                        Text("$lead", size = 72.sp, weight = FontWeight.Light, lineHeight = 1.1.em, maxLines = 1)
-                        Text(if (lead in 3..10) "دقائق" else "دقيقة", Modifier.padding(start = 8.dp, bottom = 14.dp), 17.sp)
+                        Text("$lead", Modifier.alignByBaseline(), size = 72.sp, weight = FontWeight.Light, lineHeight = 1.1.em, maxLines = 1)
+                        Text(if (lead in 3..10) "دقائق" else "دقيقة", Modifier.alignByBaseline().padding(start = 8.dp), 17.sp)
                     }
                 }
                 RoundButton(R.drawable.ic_plus, "زد 5 دقائق", { move(5) }, shape = square, size = 60.dp, enabled = lead < 60, background = palette.ground)

@@ -128,7 +128,7 @@ fun QuranScreen(progress: ProgressState, open: Int) {
                     MushafView(state, mushaf.qalun, look, { bars = !bars }, Modifier.fillMaxSize())
                     if (state.page in mushaf.marks) {
                         Icon(
-                            R.drawable.ic_bookmark, 30.dp, if (look.isDark) Color(0xFFE3C383) else Color(0xFF785A19), "صفحة عليها علامة",
+                            R.drawable.ic_bookmark_full, 30.dp, if (look.isDark) Color(0xFFE3C383) else Color(0xFF785A19), "صفحة عليها علامة",
                             Modifier.align(Alignment.TopEnd).padding(end = 4.dp),
                         )
                     }
@@ -162,7 +162,7 @@ private fun Marks(mushaf: Mushaf, state: MushafState, change: ((Mushaf) -> Musha
                     .clip(RoundedCornerShape(12.dp)).background(Color(0xFF113D3E)).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(R.drawable.ic_bookmark, 22.dp, Color.White)
+                Icon(R.drawable.ic_bookmark_full, 22.dp, Color.White)
                 Column(Modifier.weight(1f)) {
                     Text("عُد إلى علامتك", weight = FontWeight.SemiBold, color = Color.White, lineHeight = 1.35.em, maxLines = 1)
                     Text("${surahOf(last)}، صفحة $last", size = 13.sp, color = Color.White, lineHeight = 1.35.em, maxLines = 1)
@@ -175,7 +175,7 @@ private fun Marks(mushaf: Mushaf, state: MushafState, change: ((Mushaf) -> Musha
                 .clip(RoundedCornerShape(12.dp)).background(palette.tint).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
-            Icon(R.drawable.ic_bookmark, 22.dp, palette.accent)
+            Icon(if (on) R.drawable.ic_bookmark_full else R.drawable.ic_bookmark, 22.dp, palette.accent)
             Text(if (on) "أزل العلامة" else "علّم الصفحة", weight = FontWeight.SemiBold, color = palette.accent, maxLines = 1)
         }
     }
@@ -269,7 +269,7 @@ private fun IndexRow(number: String?, name: String, about: String, page: String,
                 Modifier.size(42.dp).background(if (number == null) Color(0xFF113D3E) else palette.tint, RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (number == null) Icon(R.drawable.ic_bookmark, 20.dp, Color.White) else Text(number, weight = FontWeight.SemiBold, color = palette.accent, maxLines = 1)
+                if (number == null) Icon(R.drawable.ic_bookmark_full, 20.dp, Color.White) else Text(number, weight = FontWeight.SemiBold, color = palette.accent, maxLines = 1)
             }
             Column(Modifier.weight(1f)) {
                 Text(name, size = 17.sp, weight = FontWeight.SemiBold, lineHeight = 1.4.em)

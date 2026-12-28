@@ -125,6 +125,17 @@ class PlannerTest {
     }
 
     @Test
+    fun `suhoor rings an hour before fajr, in ramadan only`() {
+        val on = AlertSettings(suhoor = true)
+        assertEquals(0, planner(on).plan(at(monday, "0:01"), 48).count { it.type == EventType.SUHOOR })
+        val inRamadan = CivilDate(2027, 2, 15)
+        val plan = planner(on).plan(at(inRamadan, "0:01"), 24)
+        val fajr = plan.first { it.type == EventType.ADHAN && it.prayer == Prayer.FAJR }
+        assertEquals(listOf(fajr.at - 60 * MINUTE_MS), plan.filter { it.type == EventType.SUHOOR }.map { it.at })
+        assertEquals(0, planner().plan(at(inRamadan, "0:01"), 24).count { it.type == EventType.SUHOOR })
+    }
+
+    @Test
     fun `hourly reminders keep away from prayers and from the night`() {
         val hours = planner(all).plan(at(monday, "0:00"), 24).filter { it.type == EventType.HOURLY }.map { clock(it.at) }
         assertEquals(listOf("8:00", "9:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00", "17:00", "20:00"), hours)

@@ -8,11 +8,16 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
+import android.os.Looper
+import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
 import com.zadalmuslim.core.MINUTE_MS
 import com.zadalmuslim.core.Place
 import com.zadalmuslim.core.Qibla
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -24,8 +29,14 @@ import kotlin.math.roundToInt
 object Locator {
     const val PERMISSION = Manifest.permission.ACCESS_COARSE_LOCATION
 
+    /** Asked for on the map of mosques only. From Android 12 the user may still answer with the rough place. */
+    val EXACT = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, PERMISSION)
+
     fun allowed(context: Context): Boolean =
         context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    fun exactAllowed(context: Context): Boolean =
+        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     fun switchedOn(context: Context): Boolean = LocationManagerCompat.isLocationEnabled(manager(context))
 
@@ -45,6 +56,37 @@ object Locator {
         } catch (_: SecurityException) {
             null
         }
+    }
+
+    /** Where the user is and how sure the phone is, in metres. It is never stored. */
+    data class Spot(val place: Place, val accuracy: Float)
+
+    /** Follows the user, from what the phone last knew to what the satellites say, which also works in airplane mode. */
+    @SuppressLint("MissingPermission")
+    fun follow(context: Context): Flow<Spot> = callbackFlow {
+        val manager = manager(context)
+        var best: Location? = null
+        fun offer(new: Location) {
+            val old = best
+            val better = old == null || new.accuracy <= old.accuracy * 1.5f || new.time - old.time > 20_000
+            if (!better) return
+            best = new
+            trySend(Spot(Place(new.latitude, new.longitude), new.accuracy))
+        }
+        val listener = LocationListenerCompat { offer(it) }
+        try {
+            val sources = sources(manager) + if (exactAllowed(context) && manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                listOf(LocationManager.GPS_PROVIDER)
+            } else {
+                emptyList()
+            }
+            sources.mapNotNull { manager.getLastKnownLocation(it) }
+                .filter { System.currentTimeMillis() - it.time < 10 * MINUTE_MS }.minByOrNull { it.accuracy }?.let(::offer)
+            for (source in sources) manager.requestLocationUpdates(source, 3_000, 5f, listener, Looper.getMainLooper())
+        } catch (_: SecurityException) {
+            // Taken back while the map was open.
+        }
+        awaitClose { manager.removeUpdates(listener) }
     }
 
     /** The city for a place. The place itself is kept, because a big city is wider than a minute of sun. */

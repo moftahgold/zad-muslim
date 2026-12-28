@@ -84,6 +84,17 @@ object Phone {
         openDetails(context)
     }
 
+    /** In whichever map app the user has, or in the browser when there is none. */
+    fun openRoute(context: Context, mosque: Mosque) {
+        val at = "${mosque.place.latitude},${mosque.place.longitude}"
+        val map = Intent(Intent.ACTION_VIEW, Uri.parse("geo:$at?q=$at(${Uri.encode(mosque.title)})"))
+        if (!start(context, map)) openWeb(context, "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=$at")
+    }
+
+    fun openWeb(context: Context, address: String) {
+        start(context, Intent(Intent.ACTION_VIEW, Uri.parse(address)))
+    }
+
     private fun open(context: Context, intent: Intent) {
         if (!start(context, intent)) start(context, details(context))
     }

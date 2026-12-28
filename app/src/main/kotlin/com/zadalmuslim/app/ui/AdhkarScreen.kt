@@ -106,7 +106,7 @@ fun AdhkarScreen(settings: Settings, progress: ProgressState) {
         },
         hero = {
             SmallArch(R.drawable.ic_mosque)
-            Column(Modifier.padding(start = 22.dp, end = 160.dp, top = 74.dp)) {
+            Column(Modifier.padding(start = 22.dp, end = 160.dp, top = 74.dp, bottom = 14.dp)) {
                 Text(
                     when {
                         due === adhkar.sleep -> "قبل أن تنام"
@@ -164,13 +164,13 @@ fun AdhkarScreen(settings: Settings, progress: ProgressState) {
 @Composable
 fun androidx.compose.foundation.layout.BoxScope.SmallArch(icon: Int) {
     val colors = palette
-    Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+    Canvas(Modifier.matchParentSize().clearAndSetSemantics {}) {
         val unit = density
-        withTransform({ translate(0f, size.height - 240f * unit); scale(unit, unit, Offset.Zero) }) {
+        withTransform({ translate(0f, size.height - 236f * unit); scale(unit, unit, Offset.Zero) }) {
             drawArch(colors.withGround(colors.sky), Art.arch(24f, 44f, 128f, 200f), Art.arch(24f, 44f, 128f, 200f, 6f)) {}
         }
     }
-    Box(Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 74.dp).size(128.dp, 60.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 56.dp).size(128.dp, 60.dp), contentAlignment = Alignment.Center) {
         Icon(icon, 52.dp, palette.gold)
     }
 }

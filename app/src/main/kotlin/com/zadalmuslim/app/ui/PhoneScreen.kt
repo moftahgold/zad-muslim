@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -67,8 +66,8 @@ fun PhoneScreen() {
         testAt = 0
     }
 
-    Page("ضبط الهاتف", nav::back, 290.dp, hero = {
-        Column(Modifier.fillMaxSize().padding(start = 22.dp, end = 22.dp, top = 80.dp)) {
+    Page("ضبط الهاتف", nav::back, 260.dp, hero = {
+        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 80.dp, bottom = 26.dp)) {
             Heading(
                 when (left) {
                     0 -> "هاتفك جاهز للأذان"

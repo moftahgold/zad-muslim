@@ -57,7 +57,7 @@ fun TrackScreen(settings: Settings, progress: ProgressState) {
 
     Page("متابعتي", nav::back, 276.dp, hero = {
         Row(
-            Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 74.dp),
+            Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 74.dp, bottom = 22.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Rings(

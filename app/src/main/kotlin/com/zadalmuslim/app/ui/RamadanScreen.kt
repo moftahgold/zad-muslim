@@ -59,7 +59,7 @@ fun RamadanScreen(settings: Settings) {
 
     Page(if (fasting) "$day رمضان $year" else "إمساكية رمضان", nav::back, 350.dp, hero = {
         LanternArch()
-        Column(Modifier.padding(start = 22.dp, end = 164.dp, top = 80.dp)) {
+        Column(Modifier.padding(start = 22.dp, end = 164.dp, top = 80.dp, bottom = 12.dp)) {
             if (fasting) {
                 val iftar = planner.times(today)[Prayer.MAGHRIB]
                 val fajr = planner.times(today)[Prayer.FAJR]
@@ -134,12 +134,12 @@ fun RamadanScreen(settings: Settings) {
 }
 
 @Composable
-private fun LanternArch() {
+private fun androidx.compose.foundation.layout.BoxScope.LanternArch() {
     val colors = palette
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.matchParentSize()) {
         Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
             val unit = density
-            val top = size.height - 256f * unit - 20.dp.toPx()
+            val top = size.height - 256f * unit
             withTransform({ translate(0f, top); scale(unit, unit, Offset.Zero) }) {
                 drawArch(colors, Art.arch(18f, 4f, 134f, 280f), Art.arch(18f, 4f, 134f, 280f, 6f)) {
                     withTransform({ translate(18f, 40f); scale(0.57f, 0.57f, Offset.Zero) }) { drawMosque(colors, 0.95f) }
@@ -151,9 +151,8 @@ private fun LanternArch() {
             }
         }
         // Hung on the two lines above. Both sides are measured from the left, as the picture is.
-        val bottom = 20.dp
-        Lantern(34.dp, 70.dp, 256.dp - 104.dp + bottom)
-        Lantern(27.dp, 104.dp, 256.dp - 73.dp + bottom)
+        Lantern(34.dp, 70.dp, 256.dp - 104.dp)
+        Lantern(27.dp, 104.dp, 256.dp - 73.dp)
     }
 }
 

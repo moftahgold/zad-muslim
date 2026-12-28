@@ -448,9 +448,14 @@ fun Page(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = bottom + 20.dp)) {
                 item(key = "hero", contentType = "hero") {
-                    Box(Modifier.fillMaxWidth().height(heroHeight + top).clipToBounds().background(palette.sky)) {
-                        Box(Modifier.fillMaxSize().girih())
-                        Box(Modifier.fillMaxSize().padding(top = top).widthIn(max = CONTENT_WIDTH).align(Alignment.TopCenter), content = hero)
+                    // Grows when the text of the phone is large. Pictures in it use matchParentSize.
+                    Box(Modifier.fillMaxWidth().heightIn(min = heroHeight + top).clipToBounds().background(palette.sky)) {
+                        Box(Modifier.matchParentSize().girih())
+                        Box(
+                            Modifier.align(Alignment.TopCenter).widthIn(max = CONTENT_WIDTH).fillMaxWidth()
+                                .heightIn(min = heroHeight + top).padding(top = top, bottom = 20.dp),
+                            content = hero,
+                        )
                         Box(
                             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(20.dp)
                                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(palette.ground),

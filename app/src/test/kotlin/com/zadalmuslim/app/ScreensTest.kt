@@ -15,6 +15,7 @@ import com.zadalmuslim.app.data.Cities
 import com.zadalmuslim.app.data.Home
 import com.zadalmuslim.app.data.ProgressState
 import com.zadalmuslim.app.data.Settings
+import com.zadalmuslim.app.data.StreetMap
 import com.zadalmuslim.app.ui.*
 import com.zadalmuslim.core.*
 import org.junit.Assume
@@ -56,7 +57,7 @@ class ScreensTest(private val look: String) {
         if (look == "large") org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
     }
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
+    private fun shot(name: String, waits: Int = 12, content: @Composable () -> Unit) {
         val only = System.getProperty("screens")
         Assume.assumeTrue(only.isNullOrEmpty() || name in only.split(','))
         compose.mainClock.autoAdvance = false
@@ -66,7 +67,7 @@ class ScreensTest(private val look: String) {
             }
         }
         // What is read from files comes from other threads.
-        repeat(12) {
+        repeat(waits) {
             compose.mainClock.advanceTimeBy(200)
             Thread.sleep(60)
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
@@ -111,6 +112,19 @@ class ScreensTest(private val look: String) {
     }
     @Test fun quranIndex() = shot("quranIndex") {
         Sheet("الفهرس", {}) { MushafIndex(progress.mushaf.copy(page = 50), rememberMushafState(50), {}) {} }
+    }
+    @Test fun qibla() = shot("qibla") { WithBar(Screen.QIBLA) { QiblaScreen(settings, preview = 80f) } }
+    @Test fun qiblaSun() = shot("qiblaSun") { WithBar(Screen.QIBLA) { QiblaScreen(settings) } }
+    @Test fun mosques() {
+        StreetMap.shared = StreetMap(File("build/no-streets-${System.nanoTime()}")) { address ->
+            if (address.endsWith("planet")) return@StreetMap """{"tiles":["https://streets.test/{z}-{x}-{y}"]}""".toByteArray()
+            javaClass.getResourceAsStream("/streets/" + address.substringAfterLast('/'))?.use { it.readBytes() }
+        }
+        shot("mosques", 60) { WithBar(Screen.MOSQUES) { MosquesScreen(settings, preview = if (look == "day") Place(32.1150, 20.0690) else Place(32.1015, 20.0890)) } }
+    }
+    @Test fun mosquesOffline() {
+        StreetMap.shared = StreetMap(File("build/no-streets")) { null }
+        shot("mosquesOffline") { WithBar(Screen.MOSQUES) { MosquesScreen(settings) } }
     }
     @Test fun ramadan() = shot("ramadan") { RamadanScreen(settings) }
 }

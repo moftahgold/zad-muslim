@@ -52,7 +52,7 @@ fun CityScreen(settings: Settings, onDone: (Boolean) -> Unit) {
 
     Page(
         "اختر مدينتك", { onDone(false) }, 176.dp,
-        hero = { SearchField(term, { term = it }, "ابحث عن مدينة", Modifier.padding(start = 18.dp, end = 18.dp, top = 78.dp), palette.ground) },
+        hero = { SearchField(term, { term = it }, "ابحث عن مدينة", Modifier.padding(start = 18.dp, end = 18.dp, top = 78.dp, bottom = 18.dp), palette.ground) },
         footer = {
             MainButton("اعتمد ${draft.city}", {
                 // The chosen city stays, unless it is the one the phone found by itself.

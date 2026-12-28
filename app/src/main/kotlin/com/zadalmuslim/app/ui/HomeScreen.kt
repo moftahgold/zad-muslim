@@ -82,7 +82,7 @@ fun HomeScreen(settings: Settings, progress: ProgressState, onBell: (Prayer) -> 
             RoundButton(R.drawable.ic_settings, "الإعدادات", { nav.open(Screen.SETTINGS) })
         },
         hero = {
-            ArchPicture(shown, Modifier.fillMaxSize())
+            ArchPicture(shown, Modifier.matchParentSize())
             Countdown(shown, shownAt, now, settings)
         },
     ) {
@@ -148,13 +148,13 @@ private fun Countdown(prayer: Prayer, at: Long, now: Long, settings: Settings) =
     // The arch keeps its place at the other side, so on narrow phones the number gives way.
     val room = maxWidth - 152.dp * artScale(maxWidth.value) - 30.dp
     val size = (room.value / 3.05f).coerceIn(44f, 74f)
-    Column(Modifier.padding(horizontal = 22.dp)) {
+    Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 14.dp)) {
         Text("متبقي على ${prayer.arabic}", size = 21.sp, weight = FontWeight.Medium, maxLines = 1)
-        Row(Modifier.clearAndSetSemantics { contentDescription = "$big" }, verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.clearAndSetSemantics { contentDescription = big }) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             val fixed = with(density) { size.dp.toSp() }
-            Text(small, Modifier.padding(bottom = (size * 0.2f).dp, end = 7.dp), fixed * 0.35f, direction = TextDirection.Ltr, lineHeight = 1.em)
-            Text(big, size = fixed, weight = FontWeight.Light, lineHeight = 1.05.em, direction = TextDirection.Ltr, spacing = (-0.04).em, maxLines = 1)
+            Text(small, Modifier.alignByBaseline().padding(end = 7.dp), fixed * 0.35f, direction = TextDirection.Ltr, lineHeight = 1.em)
+            Text(big, Modifier.alignByBaseline(), size = fixed, weight = FontWeight.Light, lineHeight = 1.05.em, direction = TextDirection.Ltr, spacing = (-0.04).em, maxLines = 1)
         }
         Text(
             (if (prayer == Prayer.SUNRISE) "الشروق " else "الأذان ") + Words.clock(at, settings.home.zone, settings.clock24),
@@ -173,7 +173,7 @@ private fun ArchPicture(prayer: Prayer, modifier: Modifier) {
     Canvas(modifier.clearAndSetSemantics {}) {
         val unit = artScale(size.width / density) * density
         // Stands on the sheet, whatever the height of the status bar.
-        val top = size.height - 256f * unit - 20.dp.toPx()
+        val top = size.height - 256f * unit
         withTransform({ translate(0f, top); scale(unit, unit, Offset.Zero) }) {
             drawArch(colors, Art.arch(22f, 72f, 130f, 240f), Art.arch(22f, 72f, 130f, 240f, 6f)) {
                 withTransform({ translate(21f, 38f); scale(0.56f, 0.56f, Offset.Zero) }) {

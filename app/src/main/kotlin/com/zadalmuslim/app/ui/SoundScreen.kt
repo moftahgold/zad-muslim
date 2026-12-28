@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -135,7 +134,7 @@ fun SoundScreen(settings: Settings) {
     }
 
     Page("صوت الأذان", nav::back, 300.dp, hero = {
-        Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 76.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 76.dp, bottom = 22.dp)) {
             Switcher(listOf("كل الصلوات", "أذان الفجر"), tab, {
                 preview.stop()
                 message = ""

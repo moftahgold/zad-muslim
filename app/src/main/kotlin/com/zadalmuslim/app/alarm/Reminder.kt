@@ -184,6 +184,7 @@ internal class Bubble(
 
     private fun openPanel() {
         drop(label)
+        if (content is Reminder.Content.Reading) Notices.cancelAdhkar(context)
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed(onClose, READING_MS)
         val view = when (content) {
