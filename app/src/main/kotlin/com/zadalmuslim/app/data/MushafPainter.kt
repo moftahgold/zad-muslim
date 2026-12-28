@@ -98,8 +98,10 @@ object MushafPainter {
         val rows = page.ayahs.flatMap { it.boxes }.groupBy { (it.top / 6).toInt() }.toSortedMap().values.map { row ->
             row.minOf { it.top } to row.maxOf { it.bottom }
         }
+        // On the opening pages the shade ends at the frame.
+        val side = if (page.number <= 2) MushafFile.WIDTH / 2 - (MushafFile.WIDTH / 2 - 29f) / OPENING else 4f
         rows.forEachIndexed { i, (top, bottom) ->
-            if (i % 2 == 0) canvas.drawRoundRect(4f, top, MushafFile.WIDTH - 4f, bottom, 5f, 5f, paint)
+            if (i % 2 == 0) canvas.drawRoundRect(side, top, MushafFile.WIDTH - side, bottom, 5f, 5f, paint)
         }
     }
 
