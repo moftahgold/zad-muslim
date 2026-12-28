@@ -66,6 +66,8 @@ fun AdhanScreen(
     val playing = state?.playing == true
     Box(Modifier.fillMaxSize().background(palette.ground)) {
         Box(Modifier.fillMaxSize().girih(fadeDown = true))
+        // Leaves the words of the supplication in sight above the buttons.
+        val small = isShort()
         val words = @Composable { modifier: Modifier, rings: Boolean ->
             BoxWithConstraints(modifier.widthIn(max = CONTENT_WIDTH)) {
                 Column(
@@ -74,7 +76,7 @@ fun AdhanScreen(
                 ) {
                     Gap(10.dp)
                     Text("حان الآن موعد أذان", size = 18.sp)
-                    Heading(prayer.arabic, Modifier, 72.sp)
+                    Heading(prayer.arabic, Modifier, if (small) 54.sp else 72.sp)
                     Text(Words.clock(at, settings.home.zone, settings.clock24), size = 32.sp, weight = FontWeight.SemiBold, color = palette.amber, lineHeight = 1.3.em)
                     Text(settings.home.city, Modifier.padding(top = 2.dp))
                     Text(DUA, Modifier.padding(top = 18.dp), 21.sp, align = TextAlign.Center, lineHeight = 1.85.em, family = Naskh)

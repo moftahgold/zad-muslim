@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,6 +84,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -119,6 +123,29 @@ private fun window(): DpSize = with(LocalDensity.current) { LocalWindowInfo.curr
 /** True when the window is wide but low, as on a phone that lies on its side. */
 @Composable
 fun isLow(): Boolean = window().let { it.height < 480.dp && it.width >= 520.dp }
+
+/** True on phones with little height, whichever way they are held. */
+@Composable
+fun isShort(): Boolean = window().height < 620.dp
+
+/** True when the window is clearly wider than high, whether or not a keyboard covers a part of it. */
+@Composable
+fun isWide(): Boolean = window().let { it.width > it.height * 1.15f }
+
+/** True while the keyboard is on the screen, which leaves about half of a small phone. */
+@Composable
+fun isTyping(): Boolean = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+/** Closes the keyboard. Before Android 9 the field gets the focus right back, so the keyboard is told by itself. */
+@Composable
+fun rememberStopTyping(): () -> Unit {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    return {
+        focus.clearFocus()
+        keyboard?.hide()
+    }
+}
 
 /** True when long labels do not fit beside each other: on a narrow phone, or when the text of the phone is large. */
 @Composable
@@ -345,6 +372,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifie
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
 ) {
+    val stopTyping = rememberStopTyping()
     Icon(R.drawable.ic_search, 22.dp, palette.muted)
     BasicTextField(
         value, onChange, Modifier.weight(1f).semantics { contentDescription = hint },
@@ -352,6 +380,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifie
         singleLine = true,
         cursorBrush = SolidColor(palette.gold),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { stopTyping() }),
         decorationBox = { field ->
             Box(contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) Text(hint, size = 16.sp, color = palette.muted, maxLines = 1)
@@ -498,7 +527,8 @@ fun Page(
                 actions()
             }
         }
-        if (footer != null) {
+        // The keyboard needs the room, and closing it brings the buttons back.
+        if (footer != null && !isTyping()) {
             Line()
             Column(
                 Modifier.fillMaxWidth().background(palette.nav)

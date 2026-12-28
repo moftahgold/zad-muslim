@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -98,8 +100,14 @@ fun AdhkarScreen(settings: Settings, progress: ProgressState) {
     }
     val done = progress.done(due)
 
+    val list = rememberLazyListState()
+    val typing = isTyping()
+    val bar = with(LocalDensity.current) { 72.dp.roundToPx() } + WindowInsets.statusBars.getTop(LocalDensity.current)
+    // Brings the field to the top, so that what is found shows above the keyboard.
+    LaunchedEffect(typing) { if (typing) list.animateScrollToItem(2, -bar) }
+
     Page(
-        "الأذكار", bottomBar = true, heroHeight = 286.dp,
+        "الأذكار", bottomBar = true, heroHeight = 286.dp, state = list,
         actions = {
             RoundButton(R.drawable.ic_beads, "المسبحة", { nav.open(Screen.TASBIH) })
             NightButton()
@@ -130,6 +138,8 @@ fun AdhkarScreen(settings: Settings, progress: ProgressState) {
                 Quick(R.drawable.ic_bed, "النوم", adhkar.sleep, progress, false, Modifier.weight(1f))
                 Quick(R.drawable.ic_mosque, "بعد الصلاة", adhkar.afterPrayer, progress, true, Modifier.weight(1f))
             }
+        }
+        section("search") {
             SearchField(term, { term = it }, "ابحث في ${adhkar.chapters.sumOf { it.items.size }} ذكرًا", Modifier.padding(top = 18.dp, bottom = 12.dp))
         }
         if (term.isBlank()) {

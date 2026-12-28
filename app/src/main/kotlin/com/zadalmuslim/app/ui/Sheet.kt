@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -55,7 +56,7 @@ fun Sheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.(
     val close: () -> Unit = { shown.targetState = false }
     LaunchedEffect(shown.isIdle, shown.currentState) { if (shown.isIdle && !shown.currentState) onClose() }
     BackHandler(onBack = close)
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(shown, enter = fadeIn(tween(200)), exit = fadeOut(tween(180))) {
             Box(
                 Modifier.fillMaxSize().background(Color(0x73040E0A))

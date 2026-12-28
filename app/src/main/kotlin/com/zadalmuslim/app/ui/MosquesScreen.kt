@@ -45,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -87,7 +86,7 @@ private fun walk(metres: Int): String? =
 @Composable
 fun MosquesScreen(settings: Settings, preview: Place? = null) {
     val context = LocalContext.current
-    val focus = LocalFocusManager.current
+    val stopTyping = rememberStopTyping()
     val scope = rememberCoroutineScope()
     val home = settings.home.place
 
@@ -143,13 +142,14 @@ fun MosquesScreen(settings: Settings, preview: Place? = null) {
     fun show(mosque: Mosque) {
         picked = mosque
         moved = true
-        focus.clearFocus()
+        stopTyping()
         scope.launch { map.flyTo(mosque.place, map.zoom.coerceAtLeast(15f)) }
     }
 
+    val typing = isTyping()
     val mapPart: @Composable BoxScope.() -> Unit = {
         MapView(map, pins, chosen?.first, here, spot?.accuracy ?: 0f, network, Modifier.fillMaxSize(), { streets = it }, { moved = true }) { show(it) }
-        MapButtons(map, here != null, streets) {
+        if (!typing) MapButtons(map, here != null, streets) {
             moved = false
             when {
                 here != null -> scope.launch { map.flyTo(here, map.zoom.coerceAtLeast(15f)) }
@@ -195,14 +195,18 @@ fun MosquesScreen(settings: Settings, preview: Place? = null) {
         }
     }
 
+    val wide = isWide()
+    val short = isShort()
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.ground)) {
-        if (maxWidth > maxHeight * 1.15f) {
+        if (wide) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1.2f), content = mapPart)
                 listPart(Modifier.weight(1f).padding(WindowInsets.statusBars.asPaddingValues()))
             }
         } else {
-            val sheet = maxHeight * 0.48f
+            // While one types, the list of what is found gets the room of the map.
+            val sheet = if (typing) maxHeight - top - 76.dp else maxHeight * (if (short) 0.4f else 0.48f)
             Box(Modifier.fillMaxWidth().height(maxHeight - sheet + 20.dp), content = mapPart)
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheet).clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(palette.ground),
@@ -263,18 +267,25 @@ private fun AskCard(city: String, allowed: Boolean, refused: Boolean, context: C
 @Composable
 private fun ChosenCard(chosen: Pair<Mosque, Int>, context: Context) {
     val (mosque, far) = chosen
-    Row(
+    val tight = isTight()
+    val route = @Composable { modifier: Modifier ->
+        SoftButton("أرني الطريق", { Phone.openRoute(context, mosque) }, modifier, background = palette.button, color = palette.onButton)
+    }
+    Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.amberCard).padding(horizontal = 14.dp, vertical = 12.dp).semantics { selected = true },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(palette.ground), contentAlignment = Alignment.Center) {
-            Icon(R.drawable.ic_mosque, 24.dp, palette.amber)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(palette.ground), contentAlignment = Alignment.Center) {
+                Icon(R.drawable.ic_mosque, 24.dp, palette.amber)
+            }
+            Column(Modifier.weight(1f)) {
+                Heading(mosque.title, size = 18.sp)
+                Text(listOfNotNull(walk(far), metres(far)).joinToString("، "), size = 14.sp, color = palette.muted)
+            }
+            if (!tight) route(Modifier)
         }
-        Column(Modifier.weight(1f)) {
-            Heading(mosque.title, size = 18.sp)
-            Text(listOfNotNull(walk(far), metres(far)).joinToString("، "), size = 14.sp, color = palette.muted)
-        }
-        SoftButton("أرني الطريق", { Phone.openRoute(context, mosque) }, background = palette.button, color = palette.onButton)
+        // A long name needs the whole width on a narrow phone.
+        if (tight) route(Modifier.fillMaxWidth().padding(top = 10.dp))
     }
     Gap(4.dp)
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -75,7 +76,7 @@ fun ZadRoot(request: String?, onRequestDone: () -> Unit) {
     }
     ZadTheme(dark) {
         if (!settings.introDone) {
-            IntroScreen(settings)
+            Box(Modifier.fillMaxSize().background(palette.ground).imePadding()) { IntroScreen(settings) }
             return@ZadTheme
         }
         val nav = rememberSaveable(saver = Nav.saver) { Nav(mutableStateListOf(Screen.HOME to 0)) }
@@ -91,7 +92,9 @@ fun ZadRoot(request: String?, onRequestDone: () -> Unit) {
         BackHandler(nav.canGoBack) { nav.back() }
         FollowLocation(settings)
         CompositionLocalProvider(LocalNav provides nav) {
-            Column(Modifier.fillMaxSize().background(palette.ground)) {
+            // The mushaf keeps its size under a keyboard. Only the sheet over it moves up.
+            val room = if (nav.now.first == Screen.QURAN) Modifier else Modifier.imePadding()
+            Column(Modifier.fillMaxSize().background(palette.ground).then(room)) {
                 val saved = rememberSaveableStateHolder()
                 AnimatedContent(
                     nav.now, Modifier.weight(1f),
@@ -100,7 +103,7 @@ fun ZadRoot(request: String?, onRequestDone: () -> Unit) {
                 ) { (screen, argument) ->
                     saved.SaveableStateProvider("$screen $argument") { Box(Modifier.fillMaxSize()) { Show(screen, argument, settings) } }
                 }
-                if (nav.now.first in TABS) BottomBar(nav.now.first, nav::tab)
+                if (nav.now.first in TABS && !isTyping()) BottomBar(nav.now.first, nav::tab)
             }
         }
     }

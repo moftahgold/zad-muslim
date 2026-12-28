@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.zadalmuslim.app.R
 import com.zadalmuslim.app.data.Cities
 import com.zadalmuslim.app.data.City
+import com.zadalmuslim.app.data.Locator
 import com.zadalmuslim.app.data.Phone
 import com.zadalmuslim.app.data.Settings
 import com.zadalmuslim.app.data.Words
@@ -50,6 +51,8 @@ fun CityScreen(settings: Settings, onDone: (Boolean) -> Unit) {
         found = withContext(Dispatchers.Default) { if (term.isBlank()) all.inCountry(settings.home.country) else all.search(term) }
     }
 
+    val stopTyping = rememberStopTyping()
+    val typing = isTyping()
     Page(
         "اختر مدينتك", { onDone(false) }, 176.dp,
         hero = { SearchField(term, { term = it }, "ابحث عن مدينة", Modifier.padding(start = 18.dp, end = 18.dp, top = 78.dp, bottom = 18.dp), palette.ground) },
@@ -74,7 +77,11 @@ fun CityScreen(settings: Settings, onDone: (Boolean) -> Unit) {
                                     Finding.REFUSED -> "لم يُسمح بالموقع. اسمح به من إعدادات الهاتف، أو اختر مدينتك."
                                     Finding.SWITCHED_OFF -> "الموقع مطفأ في هاتفك، شغّله ثم أعد المحاولة."
                                     Finding.FAILED -> "لم يعرف هاتفك مكانه الآن، اختر مدينتك."
-                                    else -> if (settings.followLocation) "أنت في ${settings.home.city}، وتتغيّر إذا سافرت." else "المواقيت لمدينة ${settings.home.city}."
+                                    else -> when {
+                                        !settings.followLocation -> "المواقيت لمدينة ${settings.home.city}."
+                                        Locator.allowed(context) -> "مدينتك الآن ${settings.home.city}، وتتغيّر إذا سافرت."
+                                        else -> "قدّرنا مدينتك من توقيت هاتفك. اسمح بالموقع لتتحدّد بدقة."
+                                    }
                                 },
                                 size = 13.sp,
                             )
@@ -90,15 +97,20 @@ fun CityScreen(settings: Settings, onDone: (Boolean) -> Unit) {
                 Gap(10.dp)
             }
         }
-        section("today") {
-            TodayCard(settings.copy(home = draft))
-            Gap(6.dp)
+        if (term.isBlank() || !typing) {
+            section("today") {
+                TodayCard(settings.copy(home = draft))
+                Gap(6.dp)
+            }
         }
         items(found.size, key = { "${found[it].latin}|${found[it].place}" }) { i ->
             val city = found[i]
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.padding(horizontal = 18.dp)) {
-                    Choice(city.name, draft.city == city.name && draft.country == city.country, city.countryName, 17.sp) { draft = city.home }
+                    Choice(city.name, draft.city == city.name && draft.country == city.country, city.countryName, 17.sp) {
+                        draft = city.home
+                        stopTyping()
+                    }
                     Line()
                 }
             }
