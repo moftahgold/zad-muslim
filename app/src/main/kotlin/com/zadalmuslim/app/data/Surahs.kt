@@ -56,6 +56,14 @@ object Surahs {
         402, 422, 442, 462, 482, 502, 522, 542, 562, 582,
     )
 
+    /** Revealed in Madinah. */
+    private val madinan = setOf(
+        2, 3, 4, 5, 8, 9, 13, 22, 24, 33, 47, 48, 49, 55, 57, 58, 59, 60, 61, 62,
+        63, 64, 65, 66, 76, 98, 99, 110,
+    )
+
+    fun isMadinan(surah: Int): Boolean = surah in madinan
+
     const val PAGES = 604
     const val KAHF = 18
 

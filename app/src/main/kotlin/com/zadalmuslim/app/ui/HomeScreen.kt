@@ -75,6 +75,7 @@ fun HomeScreen(settings: Settings, progress: ProgressState, onBell: (Prayer) -> 
     Page(
         title = "الصلاة",
         bottomBar = true,
+        heroHeight = 276.dp,
         header = { scrolled -> HomeHeader(settings, today, if (scrolled) "${shown.arabic} ${left(shownAt - now).first}" else null) },
         actions = {
             NightButton()
@@ -152,7 +153,7 @@ private fun Countdown(prayer: Prayer, at: Long, now: Long, settings: Settings) =
         Row(Modifier.clearAndSetSemantics { contentDescription = "$big" }, verticalAlignment = Alignment.Bottom) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             val fixed = with(density) { size.dp.toSp() }
-            Text(small, Modifier.padding(bottom = (size * 0.13f).dp, end = 7.dp), fixed * 0.35f, direction = TextDirection.Ltr, lineHeight = 1.em)
+            Text(small, Modifier.padding(bottom = (size * 0.2f).dp, end = 7.dp), fixed * 0.35f, direction = TextDirection.Ltr, lineHeight = 1.em)
             Text(big, size = fixed, weight = FontWeight.Light, lineHeight = 1.05.em, direction = TextDirection.Ltr, spacing = (-0.04).em, maxLines = 1)
         }
         Text(
@@ -172,7 +173,7 @@ private fun ArchPicture(prayer: Prayer, modifier: Modifier) {
     Canvas(modifier.clearAndSetSemantics {}) {
         val unit = artScale(size.width / density) * density
         // Stands on the sheet, whatever the height of the status bar.
-        val top = size.height - 256f * unit - 44.dp.toPx()
+        val top = size.height - 256f * unit - 20.dp.toPx()
         withTransform({ translate(0f, top); scale(unit, unit, Offset.Zero) }) {
             drawArch(colors, Art.arch(22f, 72f, 130f, 240f), Art.arch(22f, 72f, 130f, 240f, 6f)) {
                 withTransform({ translate(21f, 38f); scale(0.56f, 0.56f, Offset.Zero) }) {

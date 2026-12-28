@@ -1,0 +1,116 @@
+package com.zadalmuslim.app
+
+import android.app.Application
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import com.zadalmuslim.app.data.Adhkar
+import com.zadalmuslim.app.data.Cities
+import com.zadalmuslim.app.data.Home
+import com.zadalmuslim.app.data.ProgressState
+import com.zadalmuslim.app.data.Settings
+import com.zadalmuslim.app.ui.*
+import com.zadalmuslim.core.*
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.io.FileOutputStream
+
+/** Draws every screen and keeps the pictures in build/screens, by day and by night, on small and large phones. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(sdk = [35])
+class ScreensTest(private val look: String) {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val app get() = ApplicationProvider.getApplicationContext<Application>()
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun looks() = (System.getProperty("looks") ?: "day,night,small,large,wide").split(',').map { arrayOf<Any>(it) }
+
+        val benghazi = Home("بنغازي", "LY", Place(32.12, 20.07), "Africa/Tripoli")
+    }
+
+    @Before
+    fun load() {
+        Adhkar.load(app)
+        val qualifiers = when (look) {
+            "small" -> "ar-rLY-ldrtl-w320dp-h533dp-hdpi"
+            "wide" -> "ar-rLY-ldrtl-w800dp-h1180dp-mdpi"
+            else -> "ar-rLY-ldrtl-w390dp-h844dp-xhdpi"
+        }
+        org.robolectric.RuntimeEnvironment.setQualifiers(qualifiers)
+        if (look == "large") org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+    }
+
+    private fun shot(name: String, content: @Composable () -> Unit) {
+        val only = System.getProperty("screens")
+        Assume.assumeTrue(only.isNullOrEmpty() || name in only.split(','))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            ZadTheme(look == "night") {
+                CompositionLocalProvider(LocalNav provides Nav(mutableStateListOf(Screen.HOME to 0)), content = content)
+            }
+        }
+        // What is read from files comes from other threads.
+        repeat(12) {
+            compose.mainClock.advanceTimeBy(200)
+            Thread.sleep(60)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        }
+        compose.mainClock.advanceTimeBy(1500)
+        val picture = compose.onRoot().captureToImage().asAndroidBitmap()
+        val file = File("build/screens/$name-$look.png")
+        file.parentFile?.mkdirs()
+        FileOutputStream(file).use { picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private val settings = Settings(home = benghazi, introDone = true)
+    private val progress = ProgressState(day = 1, pagesToday = setOf(1, 2))
+
+    @Composable
+    private fun WithBar(screen: Screen, content: @Composable () -> Unit) =
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { content() }
+            BottomBar(screen) {}
+        }
+
+    @Test fun home() = shot("home") { WithBar(Screen.HOME) { HomeScreen(settings, progress) {} } }
+    @Test fun adhan() = shot("adhan") {
+        val event = Event(EventType.ADHAN, System.currentTimeMillis(), CivilDate(2026, 12, 28), Prayer.MAGHRIB.ordinal)
+        AdhanScreen(event, com.zadalmuslim.app.alarm.AdhanState(event, true, 18_000, 50_000, 70), settings, {}, {}, {}, {}, {}, {})
+    }
+    @Test fun settingsScreen() = shot("settings") { SettingsScreen(settings) }
+    @Test fun alerts() = shot("alerts") { AlertsScreen(settings) }
+    @Test fun sound() = shot("sound") { SoundScreen(settings) }
+    @Test fun city() { Cities.load(app); shot("city") { CityScreen(settings) {} } }
+    @Test fun match() = shot("match") { MatchScreen(settings.copy(adjustments = listOf(0, 0, 0, 2, 3, -1))) }
+    @Test fun phone() = shot("phone") { PhoneScreen() }
+    @Test fun intro() = shot("intro") { IntroScreen(settings) }
+    @Test fun privacy() = shot("privacy") { PrivacyScreen() }
+    @Test fun adhkar() = shot("adhkar") { WithBar(Screen.ADHKAR) { AdhkarScreen(settings, progress) } }
+    @Test fun reader() = shot("reader") { ReaderScreen(Adhkar.load(app).evening.index, progress) }
+    @Test fun tasbih() = shot("tasbih") { TasbihScreen(progress.copy(tasbih = progress.tasbih.copy(count = 12, today = 78))) }
+    @Test fun track() = shot("track") { TrackScreen(settings, progress) }
+    @Test fun quran() = shot("quran") { QuranScreen(progress.copy(mushaf = progress.mushaf.copy(marks = listOf(293))), 3) }
+    @Test fun quranLook() = shot("quranLook") {
+        Sheet("نسخة المصحف", {}) { MushafLooks(progress.mushaf.copy(style = 1)) {} }
+    }
+    @Test fun quranIndex() = shot("quranIndex") {
+        Sheet("الفهرس", {}) { MushafIndex(progress.mushaf.copy(page = 50), rememberMushafState(50), {}) {} }
+    }
+    @Test fun ramadan() = shot("ramadan") { RamadanScreen(settings) }
+}

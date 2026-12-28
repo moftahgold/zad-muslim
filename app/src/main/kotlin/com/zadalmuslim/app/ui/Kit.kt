@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
@@ -447,12 +448,12 @@ fun Page(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = bottom + 20.dp)) {
                 item(key = "hero", contentType = "hero") {
-                    Box(Modifier.fillMaxWidth().height(heroHeight + top).background(palette.sky)) {
+                    Box(Modifier.fillMaxWidth().height(heroHeight + top).clipToBounds().background(palette.sky)) {
                         Box(Modifier.fillMaxSize().girih())
                         Box(Modifier.fillMaxSize().padding(top = top).widthIn(max = CONTENT_WIDTH).align(Alignment.TopCenter), content = hero)
                         Box(
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
-                                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(palette.ground),
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(20.dp)
+                                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(palette.ground),
                         )
                     }
                 }

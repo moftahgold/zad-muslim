@@ -139,7 +139,7 @@ private fun LanternArch() {
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
             val unit = density
-            val top = size.height - 256f * unit - 24.dp.toPx()
+            val top = size.height - 256f * unit - 20.dp.toPx()
             withTransform({ translate(0f, top); scale(unit, unit, Offset.Zero) }) {
                 drawArch(colors, Art.arch(18f, 4f, 134f, 280f), Art.arch(18f, 4f, 134f, 280f, 6f)) {
                     withTransform({ translate(18f, 40f); scale(0.57f, 0.57f, Offset.Zero) }) { drawMosque(colors, 0.95f) }
@@ -151,7 +151,7 @@ private fun LanternArch() {
             }
         }
         // Hung on the two lines above. Both sides are measured from the left, as the picture is.
-        val bottom = 24.dp
+        val bottom = 20.dp
         Lantern(34.dp, 70.dp, 256.dp - 104.dp + bottom)
         Lantern(27.dp, 104.dp, 256.dp - 73.dp + bottom)
     }

@@ -69,7 +69,7 @@ object Phone {
     fun openDetails(context: Context) = open(context, details(context))
 
     /** The maker of the phone, when it is one whose phones put apps to sleep in ways of their own. */
-    val strictMaker: String? = strictMaker(Build.MANUFACTURER)
+    val strictMaker: String? by lazy { strictMaker(Build.MANUFACTURER) }
 
     internal fun strictMaker(maker: String): String? = STRICT.entries.find { maker.lowercase().contains(it.key) }?.value?.name
 

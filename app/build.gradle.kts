@@ -63,6 +63,11 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all { test ->
+            test.maxHeapSize = "3g"
+            // For example: -Dscreens=home,alerts -Dlooks=day
+            for (name in listOf("screens", "looks", "pages")) System.getProperty(name)?.let { test.systemProperty(name, it) }
+        }
     }
 
     packaging {

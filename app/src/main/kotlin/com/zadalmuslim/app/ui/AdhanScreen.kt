@@ -5,12 +5,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -68,18 +70,21 @@ fun AdhanScreen(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                Modifier.weight(1f).widthIn(max = CONTENT_WIDTH).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Gap(18.dp)
-                Text("حان الآن موعد أذان", size = 18.sp)
-                Heading(prayer.arabic, Modifier, 72.sp)
-                Text(Words.clock(at, settings.home.zone, settings.clock24), size = 32.sp, weight = FontWeight.SemiBold, color = palette.amber, lineHeight = 1.3.em)
-                Text(settings.home.city, Modifier.padding(top = 2.dp))
-                Text(DUA, Modifier.padding(top = 18.dp), 21.sp, align = TextAlign.Center, lineHeight = 1.95.em, family = Naskh)
-                Text("يقال بعد الأذان، البخاري 614", Modifier.padding(top = 4.dp), 13.sp, color = palette.muted)
-                Rings(Modifier.padding(vertical = 14.dp))
+            BoxWithConstraints(Modifier.weight(1f).widthIn(max = CONTENT_WIDTH)) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).fillMaxWidth().padding(horizontal = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Gap(10.dp)
+                    Text("حان الآن موعد أذان", size = 18.sp)
+                    Heading(prayer.arabic, Modifier, 72.sp)
+                    Text(Words.clock(at, settings.home.zone, settings.clock24), size = 32.sp, weight = FontWeight.SemiBold, color = palette.amber, lineHeight = 1.3.em)
+                    Text(settings.home.city, Modifier.padding(top = 2.dp))
+                    Text(DUA, Modifier.padding(top = 18.dp), 21.sp, align = TextAlign.Center, lineHeight = 1.85.em, family = Naskh)
+                    Text("يقال بعد الأذان، البخاري 614", Modifier.padding(top = 4.dp), 13.sp, color = palette.muted)
+                    // Takes the room that the words leave, and goes when there is none.
+                    Rings(Modifier.weight(1f).padding(vertical = 10.dp))
+                }
             }
             Controls(prayer, state, playing, settings, onVolume, onStop, onPlay, onSnooze, onOpenApp, onClose)
         }
@@ -89,8 +94,9 @@ fun AdhanScreen(
 @Composable
 private fun Rings(modifier: Modifier) {
     val gold = palette.gold
-    Canvas(modifier.fillMaxWidth().height(170.dp).clearAndSetSemantics {}) {
-        val unit = size.height / 224f
+    Canvas(modifier.fillMaxWidth().clearAndSetSemantics {}) {
+        val unit = minOf(size.minDimension, 220.dp.toPx()) / 224f
+        if (unit * 224f < 90.dp.toPx()) return@Canvas
         drawCircle(gold, 46 * unit)
         for ((radius, width, alpha) in RINGS) drawCircle(gold, radius * unit, alpha = alpha, style = Stroke(width * unit))
     }
