@@ -170,7 +170,10 @@ internal class Bubble(
             is Reminder.Content.Short -> content.text
             is Reminder.Content.Reading -> "حان وقت ${content.title}"
         }
-        if (content is Reminder.Content.Short) label.typeface = naskh
+        if (content is Reminder.Content.Short) {
+            label.typeface = naskh
+            label.textSize = 17f
+        }
         windows.addView(label, labelPlace())
         handler.postDelayed({ drop(label) }, LABEL_MS)
         handler.postDelayed(onClose, if (content is Reminder.Content.Short) SHORT_MS else READING_MS)

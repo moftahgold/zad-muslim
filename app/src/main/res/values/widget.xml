@@ -3,6 +3,7 @@
     <string name="widget_next">متبقي على</string>
 
     <style name="Widget.Small" parent="">
+        <item name="android:includeFontPadding">false</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:maxLines">1</item>
@@ -11,6 +12,7 @@
     </style>
 
     <style name="Widget.Name" parent="">
+        <item name="android:includeFontPadding">false</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:maxLines">1</item>
@@ -20,6 +22,7 @@
     </style>
 
     <style name="Widget.Clock" parent="">
+        <item name="android:includeFontPadding">false</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:fontFamily">sans-serif-light</item>

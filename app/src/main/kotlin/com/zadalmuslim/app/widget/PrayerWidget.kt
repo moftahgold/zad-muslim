@@ -57,6 +57,7 @@ class PrayerWidget : AppWidgetProvider() {
 
             // The strip shows the day of the next prayer: after Isha that is tomorrow.
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+            views.setViewVisibility(R.id.label, if (height >= 135) View.VISIBLE else View.GONE)
             views.setViewVisibility(R.id.times, if (height >= 90) View.VISIBLE else View.GONE)
             views.removeAllViews(R.id.times)
             val times = planner.times(CivilDate.at(at, zone))
