@@ -20,8 +20,8 @@ android {
         applicationId = "com.zadalmuslim.app"
         minSdk = 23
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         // The app speaks Arabic only, so translations of the libraries are left out.
         androidResources.localeFilters += "ar"
     }

@@ -26,8 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -47,9 +49,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
+import com.zadalmuslim.app.data.AyahBox
 import com.zadalmuslim.app.data.MushafFile
 import com.zadalmuslim.app.data.MushafLook
 import com.zadalmuslim.app.data.MushafPainter
+import com.zadalmuslim.app.data.PageAyah
 import com.zadalmuslim.app.data.Surahs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +88,9 @@ class MushafState(private val scope: CoroutineScope, start: Int) {
     var turnsAcross by mutableStateOf(true)
         private set
     var moving by mutableStateOf(false)
+
+    /** The verse that a search led to, as its surah and number. It stays lit until the page is touched. */
+    var lit by mutableStateOf<Pair<Int, Int>?>(null)
     private var job: Job? = null
 
     /** What a turn that is under way ends with, so that a new touch can bring it to its end at once. */
@@ -188,8 +195,9 @@ class MushafState(private val scope: CoroutineScope, start: Int) {
         finish(step, across, if (across == step > 0) length else -length)
     }
 
-    fun goTo(number: Int) {
+    fun goTo(number: Int, verse: Pair<Int, Int>? = null) {
         stop()
+        lit = verse
         zoom = 1f
         show(number.coerceIn(1, Surahs.PAGES))
     }
@@ -200,6 +208,11 @@ class MushafState(private val scope: CoroutineScope, start: Int) {
         pan = room()
         pan = Offset(-pan.x, pan.y)
         turn = 0f
+    }
+
+    /** Brings a height of the page, in points, to the middle of the screen as far as the page allows. */
+    fun lookAt(height: Float) {
+        pan = held(Offset(pan.x, size.height / 2 - height * scale))
     }
 
     /** Ends a motion that is still going on, as the finger is on the page again. */
@@ -268,6 +281,11 @@ fun MushafView(state: MushafState, qalun: Boolean, look: MushafLook, onTap: () -
         }
     }
 
+    LaunchedEffect(state.lit, state.page, pictures[state.page]) {
+        val verse = pictures[state.page]?.verse(state.lit).orEmpty()
+        if (verse.isNotEmpty()) state.lookAt((verse.minOf { it.top } + verse.maxOf { it.bottom }) / 2)
+    }
+
     val label = "صفحة ${state.page} من المصحف، سورة ${Surahs.names[Surahs.onPage(state.page) - 1]}"
     Canvas(
         modifier.clipToBounds().onSizeChanged { state.view = it.toSize() }
@@ -289,6 +307,7 @@ fun MushafView(state: MushafState, qalun: Boolean, look: MushafLook, onTap: () -
             val ratio = state.scale / part.scale
             page(part.picture, state.corner + shift + Offset(part.left, part.top) * state.scale, ratio * part.scale, part.picture.width / part.scale, part.picture.height / part.scale)
         }
+        light(pictures[state.page]?.verse(state.lit).orEmpty(), state.corner + shift, state.scale, look.isDark)
         if (offset != 0f) {
             val next = if (state.turnsAcross == offset > 0) 1 else -1
             val length = if (state.turnsAcross) size.width else size.height
@@ -298,6 +317,7 @@ fun MushafView(state: MushafState, qalun: Boolean, look: MushafLook, onTap: () -
             val top = if (whole.height > size.height) 0f else (size.height - whole.height) / 2
             val left = if (whole.width > size.width) size.width - whole.width else (size.width - whole.width) / 2
             page(pictures[state.page + next]?.picture, beside + Offset(left, top), state.scale)
+            light(pictures[state.page + next]?.verse(state.lit).orEmpty(), beside + Offset(left, top), state.scale, look.isDark)
             // A soft line where the two pages meet.
             val edge = if (offset > 0) shift else shift + if (state.turnsAcross) Offset(length, 0f) else Offset(0f, length)
             if (state.turnsAcross) drawLine(LINE, edge, edge + Offset(0f, size.height), 1f * density) else drawLine(LINE, edge, edge + Offset(size.width, 0f), 1f * density)
@@ -306,9 +326,22 @@ fun MushafView(state: MushafState, qalun: Boolean, look: MushafLook, onTap: () -
 }
 
 private val LINE = Color(0x40808080)
+private val LIT = Color(0xFFF7DDA0)
+private val LIT_DARK = Color(0xFF4A3A14)
 private const val LARGEST = 1500f
 
-private class Whole(val picture: ImageBitmap, val scale: Float)
+private class Whole(val picture: ImageBitmap, val scale: Float, private val number: Int, private val ayahs: List<PageAyah>) {
+    fun verse(id: Pair<Int, Int>?): List<AyahBox> =
+        if (id == null) emptyList() else ayahs.filter { it.surah == id.first && it.ayah == id.second }.flatMap { it.boxes }.map { MushafPainter.placed(number, it) }
+}
+
+/** Colours the paper under a verse and leaves its ink as it is. */
+private fun DrawScope.light(boxes: List<AyahBox>, at: Offset, scale: Float, dark: Boolean) {
+    for (box in boxes) {
+        val corner = at + Offset(box.left, box.top) * scale
+        drawRoundRect(if (dark) LIT_DARK else LIT, corner, Size(box.right - box.left, box.bottom - box.top) * scale, CornerRadius(4 * scale), blendMode = if (dark) BlendMode.Screen else BlendMode.Multiply)
+    }
+}
 
 private class Sharp(val page: Int, val picture: ImageBitmap, val scale: Float, val left: Float, val top: Float)
 
@@ -324,7 +357,8 @@ private fun whole(file: MushafFile, number: Int, look: MushafLook, scale: Float)
     val used = minOf(scale, LARGEST / MushafFile.WIDTH)
     val width = (MushafFile.WIDTH * used).roundToInt().coerceAtLeast(1)
     val height = (MushafFile.HEIGHT * used).roundToInt().coerceAtLeast(1)
-    return Whole(MushafPainter.draw(file.page(number, look.style == MushafLook.TAJWEED), look, width, height, used).ready(), scale)
+    val page = file.page(number, look.style == MushafLook.TAJWEED)
+    return Whole(MushafPainter.draw(page, look, width, height, used).ready(), scale, number, page.ayahs)
 }
 
 private fun part(file: MushafFile, number: Int, look: MushafLook, state: MushafState, scale: Float): Sharp {

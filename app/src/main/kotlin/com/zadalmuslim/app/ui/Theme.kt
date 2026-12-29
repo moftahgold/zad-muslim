@@ -89,6 +89,10 @@ val Plex = FontFamily(
 val Naskh = FontFamily(Font(R.font.naskh, FontWeight.Medium))
 val AmiriQuran = FontFamily(Font(R.font.amiri_quran))
 
+/** The fonts that the King Fahd Complex made for the text of each riwayah. They must stay as they are. */
+val UthmanicHafs = FontFamily(Font(R.font.uthmanic_hafs))
+val UthmanicQalun = FontFamily(Font(R.font.uthmanic_qalun))
+
 @Composable
 fun isNight(night: Night): Boolean = when (night) {
     Night.SYSTEM -> isSystemInDarkTheme()

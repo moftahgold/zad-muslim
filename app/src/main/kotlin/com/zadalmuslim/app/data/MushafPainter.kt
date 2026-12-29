@@ -65,6 +65,15 @@ object MushafPainter {
         return bitmap
     }
 
+    /** Where a part of a verse lies on the drawn page, as the opening pages are drawn larger. */
+    fun placed(page: Int, box: AyahBox): AyahBox {
+        if (page > 2) return box
+        val middle = if (page == 1) 270f else 268f
+        fun x(at: Float) = MushafFile.WIDTH / 2 + (at - MushafFile.WIDTH / 2) * OPENING
+        fun y(at: Float) = OPENING_MIDDLE + (at - middle) * OPENING
+        return AyahBox(x(box.left), y(box.top), x(box.right), y(box.bottom))
+    }
+
     @Suppress("DEPRECATION")
     private fun boundsOf(path: Path) = RectF().also { path.computeBounds(it, false) }
 

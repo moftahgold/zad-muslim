@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.zadalmuslim.app.data.MushafFile
 import com.zadalmuslim.app.data.MushafLook
 import com.zadalmuslim.app.data.MushafPainter
+import com.zadalmuslim.app.data.QuranText
 import com.zadalmuslim.app.data.Surahs
 import com.zadalmuslim.app.data.Tajweed
 import org.junit.Assert.assertEquals
@@ -48,6 +49,32 @@ class MushafTest {
             assertEquals((1..114).toList(), titles)
             assertEquals((1..114).flatMap { s -> (1..Surahs.verses(s, qalun)).map { s to it } }, seen)
         }
+    }
+
+    /** The text that is searched has the verses of the pages, each where it begins, and leads to the right words. */
+    @Test
+    fun theTextFindsEveryVerseOnItsPage() {
+        for (qalun in listOf(false, true)) {
+            val file = MushafFile.open(app, qalun)
+            val first = HashMap<Pair<Int, Int>, Int>()
+            for (n in 1..604) for (a in file.page(n).ayahs) first.getOrPut(a.surah to a.ayah) { n }
+            val text = QuranText.open(app, qalun)
+            assertEquals(first.size, text.verses.size)
+            val off = text.verses.filter { first[it.surah to it.ayah] != it.page }
+            assertEquals(off.joinToString { "${it.surah}:${it.ayah} ${it.page} ${first[it.surah to it.ayah]}" }, 0, off.size)
+
+            fun words(term: String) = text.find(term).map { f -> f.excerpt().let { (whole, lit) -> whole.substring(lit.first, lit.last) } }
+            assertEquals(89, text.find("يا أيها الذين آمنوا").size)
+            assertEquals(text.find("يا أيها الذين آمنوا").size, text.find("ياأَيُّهَا الّذين ءامنوا").size)
+            assertTrue(words("أولم يروا").all { it.split(' ').size == 2 } && words("أولم يروا").size == words("أو لم يروا").size)
+            assertEquals(2, text.find("إن مع العسر يسرا").size)
+            assertEquals(emptyList<Any>(), text.find("في"))
+            for (found in text.find("الصلاة")) assertTrue(found.words.last - found.words.first == 0)
+            assertEquals(1, text.find("وجعلنا من الماء كل شيء حي").size)
+        }
+        val hafs = QuranText.open(app, false)
+        assertEquals("ٱلۡفُسُوقُ", hafs.find("الاسم الفسوق").single().let { it.verse.text.split(' ')[it.words.last] })
+        assertEquals(listOf(2 to 255, 3 to 2, 20 to 111), listOf("الحي القيوم", "للحي القيوم").flatMap { hafs.find(it) }.map { it.verse.surah to it.verse.ayah })
     }
 
     /** The coloured pages hold the same letters as the plain ones: only the colours and the cuts differ. */

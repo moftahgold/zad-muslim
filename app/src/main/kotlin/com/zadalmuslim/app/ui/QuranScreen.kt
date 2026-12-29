@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,18 +51,24 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.zadalmuslim.app.R
 import com.zadalmuslim.app.data.Cities
+import com.zadalmuslim.app.data.FoundVerse
 import com.zadalmuslim.app.data.Mushaf
 import com.zadalmuslim.app.data.MushafFile
 import com.zadalmuslim.app.data.MushafLook
 import com.zadalmuslim.app.data.MushafPainter
 import com.zadalmuslim.app.data.ProgressState
+import com.zadalmuslim.app.data.QuranText
 import com.zadalmuslim.app.data.Surahs
 import com.zadalmuslim.app.data.Tajweed
 import com.zadalmuslim.app.data.Words
@@ -126,7 +133,7 @@ fun QuranScreen(progress: ProgressState, open: Int) {
                     Modifier.weight(1f).fillMaxWidth().background(Color(look.ground))
                         .then(if (bars) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()),
                 ) {
-                    MushafView(state, mushaf.qalun, look, { bars = !bars }, Modifier.fillMaxSize())
+                    MushafView(state, mushaf.qalun, look, { if (state.lit != null) state.lit = null else bars = !bars }, Modifier.fillMaxSize())
                     if (state.page in mushaf.marks) {
                         Icon(
                             R.drawable.ic_bookmark_full, 30.dp, if (look.isDark) Color(0xFFE3C383) else Color(0xFF785A19), "صفحة عليها علامة",
@@ -144,7 +151,7 @@ fun QuranScreen(progress: ProgressState, open: Int) {
             }
         }
         when (sheet) {
-            "index" -> Sheet("الفهرس", { sheet = "" }) { close -> MushafIndex(mushaf, state, ::change, close) }
+            "index" -> Sheet("الفهرس", { sheet = "" }) { close -> MushafIndex(mushaf, state, ::change, close = close) }
             "look" -> Sheet("نسخة المصحف", { sheet = "" }) { MushafLooks(mushaf, ::change) }
         }
     }
@@ -213,19 +220,28 @@ private fun Controls(mushaf: Mushaf, state: MushafState, low: Boolean, change: (
 }
 
 @Composable
-internal fun ColumnScope.MushafIndex(mushaf: Mushaf, state: MushafState, change: ((Mushaf) -> Mushaf) -> Unit, close: () -> Unit) {
+internal fun ColumnScope.MushafIndex(
+    mushaf: Mushaf, state: MushafState, change: ((Mushaf) -> Mushaf) -> Unit, start: String = "", close: () -> Unit,
+) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var term by rememberSaveable { mutableStateOf("") }
-    fun go(page: Int) {
-        state.goTo(page)
+    var term by rememberSaveable { mutableStateOf(start) }
+    fun go(page: Int, verse: Pair<Int, Int>? = null) {
+        state.goTo(page, verse)
         close()
     }
     Switcher(listOf("السور", "الأجزاء", "علاماتي"), tab, { tab = it }, background = palette.card, thumb = palette.thumb, onThumb = palette.accent)
     when (tab) {
         0 -> {
-            SearchField(term, { term = it }, "اسم السورة أو رقم الصفحة", Modifier.padding(top = 12.dp))
-            val wanted = Cities.plain(term).removePrefix("سوره ").trim()
+            SearchField(term, { term = it }, "سورة، أو كلمات من آية، أو رقم صفحة", Modifier.padding(top = 12.dp))
+            val wanted = Cities.plain(term).map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("").removePrefix("سوره ").trim()
             val number = wanted.toIntOrNull()
+            val context = LocalContext.current
+            // Null while the search is still going on.
+            val verses by produceState<List<FoundVerse>?>(null, term, mushaf.qalun) {
+                value = null
+                delay(120)
+                value = withContext(Dispatchers.Default) { versesFor(term, wanted, QuranText.open(context, mushaf.qalun)) }
+            }
             val shown = remember(wanted) {
                 (1..114).filter { wanted.isEmpty() || Cities.plain(Surahs.names[it - 1]).contains(wanted) }
             }
@@ -243,7 +259,14 @@ internal fun ColumnScope.MushafIndex(mushaf: Mushaf, state: MushafState, change:
                         "$page", { go(page) },
                     )
                 }
-                if (number == null && shown.isEmpty()) item { Nothing("لا توجد سورة بهذا الاسم.") }
+                val found = if (wanted.isEmpty() || number != null) emptyList() else verses.orEmpty()
+                if (found.isNotEmpty()) {
+                    item { Heading(if (found.size == 1) "آية واحدة" else "في ${Words.counted(found.size, "آية", "آيتين", "آيات", "آية")}", Modifier.padding(top = 18.dp, bottom = 4.dp), size = 15.sp) }
+                    items(found.size) { i -> found[i].let { VerseRow(it, mushaf.qalun) { go(it.verse.page, it.verse.surah to it.verse.ayah) } } }
+                }
+                if (number == null && shown.isEmpty() && verses?.isEmpty() == true) {
+                    item { Nothing(if (QuranText.plainOf(term).length < QuranText.SHORTEST) "اكتب ثلاثة أحرف على الأقل." else "لا توجد سورة ولا آية فيها «${term.trim()}».") }
+                }
             }
         }
         1 -> LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp)) {
@@ -262,6 +285,43 @@ internal fun ColumnScope.MushafIndex(mushaf: Mushaf, state: MushafState, change:
             if (marks.isEmpty()) item { Nothing("لا علامات بعد. افتح أي صفحة واضغط «علّم الصفحة».") }
         }
     }
+}
+
+/** The verses that hold the words, or the one that is asked for by its surah and number. */
+private fun versesFor(term: String, wanted: String, text: QuranText): List<FoundVerse> {
+    REFERENCE.matchEntire(wanted)?.let { match ->
+        val (name, ayah) = match.destructured
+        val surah = name.toIntOrNull() ?: (Surahs.names.indexOfFirst { Cities.plain(it) == name.trim() } + 1)
+        text.verse(surah, ayah.toInt())?.let { return listOf(FoundVerse(it, IntRange.EMPTY)) }
+    }
+    return text.find(term)
+}
+
+private val REFERENCE = Regex("""(\d{1,3}|\D+?)[\s:،]+(?:الايه\s+)?(\d{1,3})""")
+
+@Composable
+private fun VerseRow(found: FoundVerse, qalun: Boolean, onOpen: () -> Unit) = Column {
+    val verse = found.verse
+    val (text, lit) = remember(found) { found.excerpt() }
+    val accent = palette.accent
+    val tint = palette.tint
+    Column(Modifier.fillMaxWidth().pressable(onClick = onOpen).padding(horizontal = 4.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        BasicText(
+            buildAnnotatedString {
+                append(text)
+                if (!lit.isEmpty()) addStyle(SpanStyle(color = accent, background = tint), lit.first, lit.last)
+            },
+            style = TextStyle(
+                color = palette.ink, fontSize = 20.sp, lineHeight = 1.8.em, textDirection = TextDirection.Rtl,
+                fontFamily = if (qalun) UthmanicQalun else UthmanicHafs,
+            ),
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text("سورة ${Surahs.names[verse.surah - 1]}، الآية ${verse.ayah}", Modifier.weight(1f), size = 13.sp, color = palette.muted)
+            Text("صفحة ${verse.page}", size = 13.sp, color = palette.muted)
+        }
+    }
+    Line()
 }
 
 @Composable

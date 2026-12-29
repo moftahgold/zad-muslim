@@ -4,7 +4,9 @@ import android.app.Application
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -160,6 +162,28 @@ class ScreensTest(private val look: String) {
     }
     @Test fun quranIndex() = shot("quranIndex") {
         Sheet("الفهرس", {}) { MushafIndex(progress.mushaf.copy(page = 50), rememberMushafState(50), {}) {} }
+    }
+    @Test fun quranSearch() = shot("quranSearch", 40) {
+        Sheet("الفهرس", {}) { MushafIndex(progress.mushaf, rememberMushafState(50), {}, "يا أيها الناس") {} }
+    }
+    @Test fun quranSearchQalun() = shot("quranSearchQalun", 40) {
+        Sheet("الفهرس", {}) { MushafIndex(progress.mushaf.copy(qalun = true), rememberMushafState(50), {}, "الكتاب") {} }
+    }
+    @Test fun quranSearchOne() = shot("quranSearchOne", 40) {
+        Sheet("الفهرس", {}) { MushafIndex(progress.mushaf, rememberMushafState(50), {}, "سورة البقرة ٢٥٥") {} }
+    }
+    @Test fun quranSearchNone() = shot("quranSearchNone", 40) {
+        Sheet("الفهرس", {}) { MushafIndex(progress.mushaf, rememberMushafState(50), {}, "كمبيوتر") {} }
+    }
+    @Test fun quranFound() = shot("quranFound", 40) {
+        val state = rememberMushafState(42)
+        LaunchedEffect(Unit) { state.goTo(42, 2 to 255) }
+        MushafView(state, false, progress.mushaf.look, {}, Modifier.fillMaxSize())
+    }
+    @Test fun quranFoundFirst() = shot("quranFoundFirst", 40) {
+        val state = rememberMushafState(1)
+        LaunchedEffect(Unit) { state.goTo(1, 1 to 6) }
+        MushafView(state, false, progress.mushaf.copy(paper = 3).look, {}, Modifier.fillMaxSize())
     }
     @Test fun qibla() = shot("qibla") { WithBar(Screen.QIBLA) { QiblaScreen(settings, preview = 80f) } }
     @Test fun qiblaSun() = shot("qiblaSun") { WithBar(Screen.QIBLA) { QiblaScreen(settings) } }
