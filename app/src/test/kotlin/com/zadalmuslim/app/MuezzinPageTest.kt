@@ -104,6 +104,21 @@ class MuezzinPageTest {
         assertEquals("https://audio.islamweb.net/audio/download/206930", state.file!!.address)
     }
 
+    @Test
+    fun `the file of another page is not kept under this name`() {
+        val state = MuezzinPageState(muezzin)
+        val web = WebView(app)
+        shadowOf(web).pushEntryToHistory(muezzin.page)
+        shadowOf(web).pushEntryToHistory("https://audio.islamweb.net/audio/info/122646")
+        state.take(web, "https://audio.islamweb.net/audio/download/122646")
+        assertNull(state.file)
+        assertTrue(muezzin.name in state.problem)
+        web.goBack()
+        state.take(web, "https://audio.islamweb.net/audio/download/206930")
+        assertEquals("", state.problem)
+        assertTrue(state.file != null)
+    }
+
     private class Request(private val address: String) : WebResourceRequest {
         override fun getUrl(): Uri = Uri.parse(address)
         override fun isForMainFrame() = true
@@ -124,9 +139,16 @@ class MuezzinPageTest {
         }
         assertNull(refresh(text))
         assertNull(refresh("<html>"))
-        assertNull(refresh(text.replace("\"v\": ${own.version}", "\"v\": 99").replaceFirst("\"p\"", "\"q\"")))
+        val newer = text.replace("\"v\": ${own.version}", "\"v\": 99")
+        assertNull(refresh(newer.replaceFirst("\"p\"", "\"q\"")))
+        // What the screen could not show, or would show empty.
+        assertNull(refresh(newer.replace("المسجد الحرام\", \"i\"", "الخليج\", \"i\"")))
+        assertNull(refresh(newer.replace("\"fidah\"", "\"mulla\"")))
+        assertNull(refresh(newer.replaceFirst("https://audio.islamweb.net", "https:")))
+        assertNull(refresh("""{"v": 99, "site": "", "button": "", "note": "", "groups": []}"""))
+        assertNull(refresh(newer + " ".repeat(300_000)))
         assertEquals(own.version, Muezzins.load(app).version)
-        val moved = text.replace("\"v\": ${own.version}", "\"v\": 99").replace("audio.islamweb.net", "new.example.org")
+        val moved = newer.replace("audio.islamweb.net", "new.example.org")
         assertEquals(99, refresh(moved)!!.version)
         assertTrue(Muezzins.load(app).groups.flatMap { it.muezzins }.all { "new.example.org" in it.page })
         // Once a day is enough.

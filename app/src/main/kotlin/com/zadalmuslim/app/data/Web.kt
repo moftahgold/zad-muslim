@@ -24,8 +24,9 @@ internal object Web {
     private var factory: SSLSocketFactory? = null
 
     /** [roots] are the certificates in assets/roots.pem. */
+    @Throws(IOException::class)
     fun open(address: String, roots: () -> InputStream): HttpURLConnection {
-        val connection = URL(address).openConnection() as HttpURLConnection
+        val connection = URL(address).openConnection() as? HttpURLConnection ?: throw IOException("not the web")
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && connection is HttpsURLConnection) {
             connection.sslSocketFactory = withNewer(roots)
         }
@@ -62,7 +63,7 @@ internal object Web {
     private fun withNewer(roots: () -> InputStream): SSLSocketFactory = factory ?: try {
         val all = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null) }
         val phone = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
-        for (name in phone.aliases()) all.setCertificateEntry(name, phone.getCertificate(name))
+        for (name in phone.aliases()) if (name.startsWith("system:")) all.setCertificateEntry(name, phone.getCertificate(name))
         val newer = roots().use { CertificateFactory.getInstance("X.509").generateCertificates(it) }
         newer.forEachIndexed { i, root -> all.setCertificateEntry("app:$i", root) }
         val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(all) }

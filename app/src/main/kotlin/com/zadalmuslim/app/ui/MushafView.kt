@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 import com.zadalmuslim.app.data.AyahBox
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.zadalmuslim.app.data.MushafLook
 import com.zadalmuslim.app.data.MushafPage
 import com.zadalmuslim.app.data.MushafPages
@@ -285,37 +288,40 @@ fun MushafView(state: MushafState, pages: MushafPages, look: MushafLook, onTap: 
     // The part of a zoomed page that is on the screen, drawn again at full sharpness.
     var sharp by remember(pages, look) { mutableStateOf<Sharp?>(null) }
     val tap by rememberUpdatedState(onTap)
+    val life = LocalLifecycleOwner.current
 
     LaunchedEffect(pages, look, state.view) {
         if (state.view == Size.Zero) return@LaunchedEffect
         state.begin()
-        var last = 0
-        snapshotFlow { state.asked(shelf) }.collectLatest { asked ->
-            val near = listOf(asked.page, asked.page + 1, asked.page - 1, asked.page + 2).filter { it in 1..Surahs.PAGES }
-            pictures.keys.filter { it !in near }.forEach { pictures.remove(it) }
-            if (asked.page != last) state.trouble = null
-            last = asked.page
-            // After the page itself come those that need no connection.
-            for (number in near.sortedBy { if (it == asked.page) 0 else if (pages.shelf.value.has(it)) 1 else 2 }) {
-                val scale = state.base
-                // Until the right size is there, the old one is stretched.
-                val old = pictures[number]
-                if (old?.scale == scale && old.lit == asked.lit) continue
-                val trouble = pages.bring(number)
-                if (number == asked.page) state.trouble = trouble
-                if (trouble == null) withContext(Dispatchers.Default) { whole(pages, number, look, scale, asked.lit) }?.let { pictures[number] = it }
+        // Nothing is fetched for a screen that nobody sees.
+        life.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var last = 0
+            snapshotFlow { state.asked(shelf) }.collectLatest { asked ->
+                val near = listOf(asked.page, asked.page + 1, asked.page - 1, asked.page + 2).filter { it in 1..Surahs.PAGES }
+                pictures.keys.filter { it !in near }.forEach { pictures.remove(it) }
+                if (asked.page != last) state.trouble = null
+                last = asked.page
+                // After the page itself come those that need no connection.
+                for (number in near.sortedBy { if (it == asked.page) 0 else if (pages.shelf.value.has(it)) 1 else 2 }) {
+                    val scale = state.base
+                    // Until the right size is there, the old one is stretched.
+                    val old = pictures[number]
+                    if (old?.scale == scale && old.lit == asked.lit) continue
+                    val trouble = pages.bring(number)
+                    if (number == asked.page) state.trouble = trouble
+                    if (trouble != null) break
+                    withContext(Dispatchers.Default) { whole(pages, number, look, scale, asked.lit) }?.let { pictures[number] = it }
+                }
+                // Behind a router that stays on nothing tells when the internet is back.
+                if (state.trouble != null && state.trouble != Trouble.FULL) {
+                    delay(15_000)
+                    state.tryQuietly()
+                }
             }
         }
     }
     // A page that could not be fetched comes by itself as soon as there is a connection.
     LaunchedEffect(state) { MushafPages.connections(context).collect { if (state.trouble != null) state.tryQuietly() } }
-    // And when nothing tells that it is back, as behind a router that stays on.
-    LaunchedEffect(state.trouble) {
-        while (state.trouble != null) {
-            delay(15_000)
-            state.tryQuietly()
-        }
-    }
     LaunchedEffect(pages, look, state.view) {
         snapshotFlow {
             // Whether the page is there belongs to it: one that comes while it is zoomed has to become sharp too.

@@ -1,14 +1,17 @@
 package com.zadalmuslim.app.data
 
 import android.content.Context
+import android.net.Uri
 import com.zadalmuslim.app.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 
 /**
  * One famous muezzin. The recordings belong to their owners, so none of them is in the app until the owner
@@ -59,7 +62,7 @@ object Muezzins {
             val connection = Web.open(address) { context.assets.open("roots.pem") }
             val text = Web.using(connection) {
                 if (connection.responseCode != 200 || connection.contentLength > LARGEST) throw IOException()
-                connection.inputStream.use { it.readBytes() }.decodeToString()
+                connection.inputStream.use(::read).decodeToString()
             }
             prefs.edit().putLong("asked", now).apply()
             val list = parse(text)
@@ -77,25 +80,37 @@ object Muezzins {
         }
     }
 
+    private fun read(stream: InputStream): ByteArray {
+        val all = ByteArrayOutputStream()
+        val part = ByteArray(8192)
+        while (true) {
+            val n = stream.read(part)
+            if (n < 0) return all.toByteArray()
+            all.write(part, 0, n)
+            if (all.size() > LARGEST) throw IOException("too large")
+        }
+    }
+
     private fun file(context: Context) = File(context.applicationContext.noBackupFilesDir, "muezzins.json")
 
     /** Throws a [JSONException] for a list that cannot be shown in full. */
     internal fun parse(text: String): MuezzinList {
         val all = JSONObject(text)
-        val groups = all.getJSONArray("groups")
-        return MuezzinList(
-            all.getInt("v"),
-            all.getString("note"),
-            List(groups.length()) { groups.getJSONObject(it) }.map { group ->
-                val items = group.getJSONArray("i")
-                MuezzinGroup(group.getString("t"), List(items.length()) { muezzin(items.getJSONObject(it), all) })
-            },
-        )
+        val json = all.getJSONArray("groups")
+        val groups = List(json.length()) { json.getJSONObject(it) }.map { group ->
+            val items = group.getJSONArray("i")
+            MuezzinGroup(group.getString("t"), List(items.length()) { muezzin(items.getJSONObject(it), all) })
+        }
+        val ids = groups.flatMap { it.muezzins }.map { it.id }
+        if (ids.isEmpty() || groups.any { it.muezzins.isEmpty() }) throw JSONException("empty")
+        // The screen tells them apart by these.
+        if (ids.toSet().size < ids.size || groups.map { it.title }.toSet().size < groups.size) throw JSONException("twice")
+        return MuezzinList(all.getInt("v"), all.getString("note"), groups)
     }
 
     private fun muezzin(item: JSONObject, all: JSONObject): Muezzin {
         val page = item.getString("p")
-        if (!page.startsWith("https://") && !BuildConfig.DEBUG) throw JSONException("not https")
+        if (Uri.parse(page).host.isNullOrEmpty() || !page.startsWith("https://") && !BuildConfig.DEBUG) throw JSONException("no page")
         return Muezzin(
             item.getString("id"), item.getString("n"), item.getString("a"), item.optInt("r") == 1, page,
             item.optString("site").ifEmpty { all.getString("site") }, item.optString("button").ifEmpty { all.getString("button") },

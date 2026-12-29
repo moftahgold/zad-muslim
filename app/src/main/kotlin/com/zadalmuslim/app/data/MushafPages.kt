@@ -219,7 +219,8 @@ class MushafPages internal constructor(
 
     private fun stop(trouble: Trouble) = synchronized(lock) {
         worker = null
-        state.update { it.after(trouble) }
+        // Whoever stopped it in the meantime is not told that it goes on.
+        state.update { it.after(trouble.takeIf { memory.wanted.isNotEmpty() }) }
     }
 
     /** The next pages that are missing side by side in a wanted juz. Without any the work is done. */
@@ -413,6 +414,6 @@ class MushafPages internal constructor(
             get() = prefs(context).getStringSet(name, null).orEmpty().mapTo(HashSet()) { it.toInt() }
             set(value) = prefs(context).edit().putStringSet(name, value.mapTo(HashSet()) { "$it" }).apply()
 
-        override fun goOnLater() = MushafJob.schedule(context, mayCost)
+        override fun goOnLater() = MushafJob.schedule(context, name == "qalun", mayCost)
     }
 }

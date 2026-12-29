@@ -94,6 +94,8 @@ internal fun WholeMushaf(pages: MushafPages, modifier: Modifier = Modifier, asks
     val shelf by pages.shelf.collectAsState()
     var question by remember(pages) { mutableStateOf(if (asksCost) Question.COST else Question.NONE) }
     val isComing = shelf.wanted.isNotEmpty()
+    // A juz that was asked for in the meantime answers it.
+    LaunchedEffect(isComing) { if (isComing && question == Question.COST) question = Question.NONE }
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.card).padding(14.dp),
         Arrangement.spacedBy(10.dp),
@@ -111,7 +113,7 @@ internal fun WholeMushaf(pages: MushafPages, modifier: Modifier = Modifier, asks
         if (isComing) reach(shelf).let { (there, all) -> ProgressLine(there / all.toFloat()) }
         val soft = palette.ground
         when {
-            question == Question.COST -> {
+            question == Question.COST && !isComing -> {
                 Text("أنت على بيانات الهاتف. سيأخذ التنزيل ${megabytes(pages.missing(shelf))} من باقتك.", size = 14.sp)
                 Buttons {
                     SoftButton("نزّل الآن", { question = Question.NONE; pages.wantAll(mayCost = true) }, Modifier.weight(1f), background = palette.tint)
@@ -148,7 +150,9 @@ internal fun WholeMushaf(pages: MushafPages, modifier: Modifier = Modifier, asks
 private fun stateOf(pages: MushafPages, shelf: Shelf): Pair<String, String> {
     val name = nameOf(pages.isQalun)
     val left = megabytes(pages.missing(shelf))
-    val reached = reach(shelf).let { (there, all) -> "وصلت ${Words.counted(there, "صفحة", "صفحتان", "صفحات", "صفحة")} من $all." }
+    val reached = reach(shelf).let { (there, all) -> 
+        if (there == 0) "لم تصل أي صفحة من $all بعد." else "وصلت ${Words.counted(there, "صفحة", "صفحتان", "صفحات", "صفحة")} من $all."
+    }
     return when (shelf.trouble) {
         Trouble.FULL -> "ذاكرة الهاتف ممتلئة" to "$reached أفرغ مساحة قدرها $left، ثم أكمل."
         Trouble.UNREACHABLE -> "توقف التنزيل قليلًا" to "$reached الخادم لا يستجيب الآن، وسيكمل التطبيق وحده بعد قليل."
@@ -214,7 +218,11 @@ internal fun ColumnScope.HowToKeep(mushaf: Mushaf, pages: MushafPages, change: (
     val shelf by pages.shelf.collectAsState()
     var asksCost by remember(pages) { mutableStateOf(false) }
     Text("لا تأتي صفحات المصحف مع التطبيق ليبقى خفيفًا، بل تنزل من الإنترنت. وكل صفحة تنزل تبقى في هاتفك، وتقرؤها بعد ذلك بلا إنترنت.", size = 15.sp, color = palette.muted)
-    RiwayahSwitcher(mushaf, change)
+    RiwayahSwitcher(mushaf) {
+        // Another choice, and not one more.
+        pages.forget(1..30)
+        change(it)
+    }
     if (asksCost || shelf.isWhole || shelf.wanted.isNotEmpty()) {
         WholeMushaf(pages, asksCost = asksCost)
         MainButton("ابدأ القراءة", close, Modifier.fillMaxWidth())

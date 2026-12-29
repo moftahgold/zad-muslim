@@ -3,9 +3,11 @@ package com.zadalmuslim.app.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -29,13 +31,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -45,6 +51,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.zadalmuslim.app.BuildConfig
 import com.zadalmuslim.app.R
 import com.zadalmuslim.app.data.Muezzin
 import com.zadalmuslim.app.data.PageFile
@@ -54,7 +62,7 @@ import com.zadalmuslim.app.zad
 import java.io.IOException
 
 /** What the page of a muezzin tells the screen around it. */
-@androidx.compose.runtime.Stable
+@Stable
 internal class MuezzinPageState(val muezzin: Muezzin) {
     var isLoading by mutableStateOf(true)
     var isLost by mutableStateOf(false)
@@ -63,10 +71,22 @@ internal class MuezzinPageState(val muezzin: Muezzin) {
     var file by mutableStateOf<PageFile?>(null)
     var problem by mutableStateOf("")
 
-    fun take(address: String, agent: String) {
+    fun take(web: WebView, address: String) {
         if (file != null) return
+        // On another page of the site it is the adhan of somebody else, and perhaps that of Fajr.
+        if (!isAtHome(web)) {
+            problem = "هذا الملف من صفحة أخرى. ارجع إلى صفحة ${muezzin.name}، ثم اضغط «${muezzin.button}»."
+            return
+        }
         problem = ""
-        file = PageFile(address, muezzin.page, agent, CookieManager.getInstance()::getCookie)
+        file = PageFile(address, muezzin.page, web.settings.userAgentString, CookieManager.getInstance()::getCookie)
+    }
+
+    /** The first page is where the address in the list led to, which can be a new one. */
+    private fun isAtHome(web: WebView): Boolean {
+        val way = web.copyBackForwardList()
+        fun at(i: Int) = way.getItemAtIndex(i).url.substringBefore('#')
+        return way.currentIndex <= 0 || at(way.currentIndex) == at(0)
     }
 }
 
@@ -80,7 +100,8 @@ internal fun MuezzinPage(muezzin: Muezzin, onClose: () -> Unit, onOther: () -> U
     val context = LocalContext.current
     val state = remember(muezzin.id) { MuezzinPageState(muezzin) }
     // Null on the rare phone that has no browser inside.
-    val web = remember(state) { webView(context, state) }
+    var round by remember(state) { mutableIntStateOf(0) }
+    val web = remember(state, round) { webView(context, state) }
     if (web == null) {
         LaunchedEffect(Unit) { onOther() }
         return
@@ -115,9 +136,9 @@ internal fun MuezzinPage(muezzin: Muezzin, onClose: () -> Unit, onOther: () -> U
         Column(Modifier.fillMaxWidth().background(palette.card).padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
             Text(
                 when {
-                    state.file != null -> "ينزل الأذان الآن، ويُضاف وحده."
+                    state.file != null -> "ينزل الأذان الآن، ثم يُضاف تلقائيًا."
                     state.problem.isNotEmpty() -> state.problem
-                    else -> "انزل في الصفحة واضغط «${muezzin.button}»، فيُضاف الأذان إلى تطبيقك وحده."
+                    else -> "مرّر الصفحة إلى أسفل واضغط «${muezzin.button}»، فيُضاف الأذان إلى التطبيق تلقائيًا."
                 },
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite }, 15.sp, FontWeight.Medium,
                 if (state.problem.isNotEmpty() && state.file == null) palette.amber else palette.ink,
@@ -125,22 +146,27 @@ internal fun MuezzinPage(muezzin: Muezzin, onClose: () -> Unit, onOther: () -> U
             if (state.file != null) ProgressLine(part)
         }
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-            AndroidView({ web }, Modifier.fillMaxSize())
+            key(web) { AndroidView({ web }, Modifier.fillMaxSize()) }
             if (state.isLoading || state.isLost) {
-                Box(Modifier.fillMaxSize().background(palette.ground), Alignment.Center) {
-                    if (state.isLost) LostPage(state, web::reload) else Text("تُفتح صفحته الآن", size = 15.sp, color = palette.muted)
+                // The page below is not to be pressed through it.
+                Box(Modifier.fillMaxSize().background(palette.ground).pointerInput(Unit) {}, Alignment.Center) {
+                    if (state.isLost) LostPage(state) { round++ } else Text("تُفتح صفحته الآن", size = 15.sp, color = palette.muted)
                 }
             }
         }
         Line()
         SoftButton("أضفه من المتصفح أو من ملفاتك", onOther, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), background = palette.card)
     }
+    // What plays in the page stops with it.
+    LifecycleResumeEffect(web) {
+        web.onResume()
+        onPauseOrDispose { web.onPause() }
+    }
     DisposableEffect(web) {
         onDispose {
+            web.clearCache(true)
             web.destroy()
-            // The site is not to know the user the next time.
-            CookieManager.getInstance().removeAllCookies(null)
-            WebStorage.getInstance().deleteAllData()
+            forget()
         }
     }
 }
@@ -159,6 +185,12 @@ private fun LostPage(state: MuezzinPageState, onAgain: () -> Unit) = Column(
     }, Modifier.padding(top = 6.dp), background = palette.tint)
 }
 
+/** The site is not to know the user the next time. */
+private fun forget() {
+    CookieManager.getInstance().removeAllCookies(null)
+    WebStorage.getInstance().deleteAllData()
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 private fun webView(context: Context, state: MuezzinPageState): WebView? {
     val web = try {
@@ -175,7 +207,9 @@ private fun webView(context: Context, state: MuezzinPageState): WebView? {
         mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
     }
     web.webViewClient = MuezzinClient(state)
-    web.setDownloadListener { address, _, _, _, _ -> state.take(address, web.settings.userAgentString) }
+    web.setDownloadListener { address, _, _, _, _ -> state.take(web, address) }
+    // Also here, as the phone can have ended the app before it came to that.
+    forget()
     web.loadUrl(state.muezzin.page)
     return web
 }
@@ -194,14 +228,29 @@ internal class MuezzinClient(private val state: MuezzinPageState) : WebViewClien
     private fun goes(view: WebView, to: Uri): Boolean {
         val isWeb = to.scheme == "https" || to.scheme == "http"
         return when {
-            isWeb && PageFile.isSameSite(to.host, host) -> PageFile.isFile("$to").also { if (it) state.take("$to", view.settings.userAgentString) }
+            isWeb && PageFile.isSameSite(to.host, host) -> when {
+                PageFile.isFile("$to") -> true.also { state.take(view, "$to") }
+                // Android refuses connections that anybody on the way can read.
+                to.scheme == "http" && !BuildConfig.DEBUG -> true.also { view.loadUrl("https" + "$to".drop(4)) }
+                else -> false
+            }
             isWeb -> true.also { Phone.openWeb(view.context, "$to") }
             else -> true
         }
     }
 
+    // From here on it can be read, while some pictures may still be on the way.
+    override fun onPageCommitVisible(view: WebView, url: String) {
+        state.isLoading = false
+    }
+
     override fun onPageFinished(view: WebView, url: String) {
         state.isLoading = false
+    }
+
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        handler.cancel()
+        if (error.url == view.url || state.isLoading) state.isLost = true
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {

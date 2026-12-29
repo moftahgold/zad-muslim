@@ -57,7 +57,7 @@ class PageFile(val address: String, private val page: String, private val agent:
         private val SOUNDS = listOf(".mp3", ".m4a", ".ogg", ".oga", ".opus", ".aac", ".wav")
 
         /** Android refuses connections that anybody on the way can read, and sites have the same file under both. */
-        private fun safe(address: String) = if (BuildConfig.DEBUG) address else address.replaceFirst("http://", "https://")
+        private fun safe(address: String) = if (address.startsWith("http://") && !BuildConfig.DEBUG) "https" + address.drop(4) else address
 
         /** Whether a link leads to a file and not to one more page. */
         fun isFile(address: String): Boolean {

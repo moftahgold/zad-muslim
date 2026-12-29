@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,13 +59,30 @@ fun MuezzinsScreen(forFajr: Boolean) {
     var opened by rememberSaveable { mutableStateOf("") }
     // The way through the browser or the files of the phone, for when the page does not work here.
     var other by rememberSaveable { mutableStateOf("") }
+    val scroll = rememberLazyListState()
     var message by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { Muezzins.refresh(context)?.let { list = it } }
 
     fun use(recording: Recording) = change { Sounds.choose(it, AdhanSound(recording.id, recording.name), recording.fajr) }
 
-    Page("مشاهير المؤذنين", nav::back, 216.dp, hero = {
+    val all = list.groups.flatMap { it.muezzins }
+    fun added(recording: Recording) {
+        use(recording)
+        message = "أُضيف أذان ${recording.name}، وسيُسمع عند الأذان"
+        opened = ""
+    }
+    all.find { it.id == opened }?.let { muezzin ->
+        MuezzinPage(
+            muezzin, onClose = { opened = "" }, onAdded = ::added,
+            onOther = {
+                other = muezzin.id
+                opened = ""
+            },
+        )
+        return
+    }
+    Page("مشاهير المؤذنين", nav::back, 216.dp, scroll, hero = {
         Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 76.dp, bottom = 22.dp)) {
             Switcher(listOf("الصلوات", "أذان الفجر"), tab, {
                 preview.stop()
@@ -118,21 +136,6 @@ fun MuezzinsScreen(forFajr: Boolean) {
                 Modifier.padding(horizontal = 6.dp, vertical = 4.dp), 13.sp, color = palette.muted,
             )
         }
-    }
-    val all = list.groups.flatMap { it.muezzins }
-    fun added(recording: Recording) {
-        use(recording)
-        message = "أُضيف أذان ${recording.name}، وسيُسمع عند الأذان"
-        opened = ""
-    }
-    all.find { it.id == opened }?.let { muezzin ->
-        MuezzinPage(
-            muezzin, onClose = { opened = "" }, onAdded = ::added,
-            onOther = {
-                other = muezzin.id
-                opened = ""
-            },
-        )
     }
     all.find { it.id == other }?.let { muezzin -> GetSheet(muezzin, onClose = { other = "" }, onAdded = ::added) }
 }
