@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -29,12 +32,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -171,10 +176,20 @@ fun IntroScreen(settings: Settings, again: Boolean = false) {
             }
         }
     }
+    val scroll = rememberScrollState()
+    // What went wrong stands under the steps, so it is brought into sight. A new step begins at its top.
+    LaunchedEffect(at, returned) {
+        if (returned) {
+            withFrameNanos {}
+            scroll.animateScrollTo(scroll.maxValue)
+        } else {
+            scroll.scrollTo(0)
+        }
+    }
     val words = @Composable { modifier: Modifier ->
         Column(modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).widthIn(max = 440.dp),
+                Modifier.weight(1f, fill = false).verticalScroll(scroll).widthIn(max = 440.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(
@@ -238,7 +253,9 @@ fun IntroScreen(settings: Settings, again: Boolean = false) {
         // The words take what they need, and the picture always keeps a part of the screen.
         BoxWithConstraints(Modifier.fillMaxSize().background(palette.sky)) {
             // On a short phone what to press matters more than the picture.
-            val most = maxHeight * if (maxHeight < 620.dp) 0.88f else 0.76f
+            // The way past all steps stays whole above them.
+            val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
+            val most = if (maxHeight < 620.dp) maxHeight - top else maxHeight * 0.76f
             Column {
                 picture(Modifier.weight(1f).fillMaxWidth())
                 words(

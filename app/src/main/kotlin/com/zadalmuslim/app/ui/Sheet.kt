@@ -86,7 +86,7 @@ fun Sheet(title: String, onClose: () -> Unit, tall: Boolean = true, content: @Co
                     Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
                         Box(Modifier.size(44.dp, 5.dp).background(palette.line, CircleShape))
                     }
-                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (tall && isCramped()) Box(Modifier.size(1.dp, 6.dp)) else Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Heading(title, Modifier.weight(1f), 20.sp)
                         RoundButton(R.drawable.ic_close, "أغلق", close, background = palette.card)
                     }

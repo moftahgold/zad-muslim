@@ -32,8 +32,13 @@ object MushafPainter {
         Color.argb(43, 52, 150, 110), Color.argb(51, 226, 150, 40), Color.argb(43, 70, 130, 200), Color.argb(41, 200, 90, 120),
     )
 
-    /** The part of the page that starts at [left] and [top], in points, at [scale] pixels to a point. */
-    fun draw(page: MushafPage, look: MushafLook, width: Int, height: Int, scale: Float, left: Float = 0f, top: Float = 0f): Bitmap {
+    /**
+     * The part of the page that starts at [left] and [top], in points, at [scale] pixels to a point.
+     * The paper under the verse [lit], a surah and a number, is coloured.
+     */
+    fun draw(
+        page: MushafPage, look: MushafLook, width: Int, height: Int, scale: Float, left: Float = 0f, top: Float = 0f, lit: Pair<Int, Int>? = null,
+    ): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(look.ground)
@@ -51,6 +56,7 @@ object MushafPainter {
             MushafLook.AYAHS -> shadeAyahs(canvas, page)
             MushafLook.LINES -> shadeLines(canvas, page, look)
         }
+        page.ayahs.find { it.surah == lit?.first && it.ayah == lit.second }?.let { light(canvas, it, look) }
         for (name in page.names) banner(canvas, boundsOf(name), if (page.number <= 2) 56f else 14f)
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -102,6 +108,12 @@ object MushafPainter {
             paint.color = ayahShades[(ayah.ayah - 1) % ayahShades.size]
             for (box in ayah.boxes) canvas.drawRoundRect(box.left, box.top + 0.6f, box.right, box.bottom - 0.6f, 4f, 4f, paint)
         }
+    }
+
+    private fun light(canvas: Canvas, ayah: PageAyah, look: MushafLook) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = if (look.isDark) 0xFF4F4020.toInt() else 0xFFF5D994.toInt()
+        for (box in ayah.boxes) canvas.drawRoundRect(box.left, box.top, box.right, box.bottom, 4f, 4f, paint)
     }
 
     private fun shadeLines(canvas: Canvas, page: MushafPage, look: MushafLook) {

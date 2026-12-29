@@ -83,6 +83,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -135,6 +136,10 @@ fun isWide(): Boolean = window().let { it.width > it.height * 1.15f }
 /** True while the keyboard is on the screen, which leaves about half of a small phone. */
 @Composable
 fun isTyping(): Boolean = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+/** True while the keyboard leaves so little of a small phone that only what is typed and what it finds should stay. */
+@Composable
+fun isCramped(): Boolean = LocalConfiguration.current.screenHeightDp < 700 && isTyping()
 
 /** Closes the keyboard. Before Android 9 the field gets the focus right back, so the keyboard is told by itself. */
 @Composable

@@ -229,7 +229,7 @@ internal fun ColumnScope.MushafIndex(
         state.goTo(page, verse)
         close()
     }
-    Switcher(listOf("السور", "الأجزاء", "علاماتي"), tab, { tab = it }, background = palette.card, thumb = palette.thumb, onThumb = palette.accent)
+    if (!isCramped()) Switcher(listOf("السور", "الأجزاء", "علاماتي"), tab, { tab = it }, background = palette.card, thumb = palette.thumb, onThumb = palette.accent)
     when (tab) {
         0 -> {
             SearchField(term, { term = it }, "سورة أو آية أو رقم صفحة", Modifier.padding(top = 12.dp))

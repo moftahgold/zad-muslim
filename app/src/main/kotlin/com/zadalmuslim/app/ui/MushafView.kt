@@ -26,10 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -261,23 +259,25 @@ fun MushafView(state: MushafState, qalun: Boolean, look: MushafLook, onTap: () -
     LaunchedEffect(file, look, state.view) {
         if (state.view == Size.Zero) return@LaunchedEffect
         state.begin()
-        snapshotFlow { state.page }.collectLatest { page ->
+        snapshotFlow { state.page to state.lit }.collectLatest { (page, lit) ->
             val near = listOf(page, page + 1, page - 1, page + 2).filter { it in 1..Surahs.PAGES }
             pictures.keys.filter { it !in near }.forEach { pictures.remove(it) }
             for (number in near) {
                 val scale = state.base
                 // Until the right size is there, the old one is stretched.
-                if (pictures[number]?.scale != scale) pictures[number] = withContext(Dispatchers.Default) { whole(file, number, look, scale) }
+                val old = pictures[number]
+                if (old?.scale != scale || old.lit != lit) pictures[number] = withContext(Dispatchers.Default) { whole(file, number, look, scale, lit) }
             }
         }
     }
     LaunchedEffect(file, look, state.view) {
-        snapshotFlow { Triple(state.page, state.scale, state.pan) to (state.moving || state.turn != 0f) }.collectLatest { (at, moving) ->
+        snapshotFlow { Triple(state.page, state.scale, state.pan) to Pair(state.moving || state.turn != 0f, state.lit) }.collectLatest { (at, now) ->
             val (page, scale, _) = at
+            val (moving, lit) = now
             if (sharp?.page != page) sharp = null
             if (moving || state.view == Size.Zero || scale <= state.base * 1.02f && scale * MushafFile.WIDTH <= LARGEST) return@collectLatest
             kotlinx.coroutines.delay(90)
-            sharp = withContext(Dispatchers.Default) { part(file, page, look, state, scale) }
+            sharp = withContext(Dispatchers.Default) { part(file, page, look, state, scale, lit) }
         }
     }
 
@@ -307,7 +307,6 @@ fun MushafView(state: MushafState, qalun: Boolean, look: MushafLook, onTap: () -
             val ratio = state.scale / part.scale
             page(part.picture, state.corner + shift + Offset(part.left, part.top) * state.scale, ratio * part.scale, part.picture.width / part.scale, part.picture.height / part.scale)
         }
-        light(pictures[state.page]?.verse(state.lit).orEmpty(), state.corner + shift, state.scale, look.isDark)
         if (offset != 0f) {
             val next = if (state.turnsAcross == offset > 0) 1 else -1
             val length = if (state.turnsAcross) size.width else size.height
@@ -317,7 +316,6 @@ fun MushafView(state: MushafState, qalun: Boolean, look: MushafLook, onTap: () -
             val top = if (whole.height > size.height) 0f else (size.height - whole.height) / 2
             val left = if (whole.width > size.width) size.width - whole.width else (size.width - whole.width) / 2
             page(pictures[state.page + next]?.picture, beside + Offset(left, top), state.scale)
-            light(pictures[state.page + next]?.verse(state.lit).orEmpty(), beside + Offset(left, top), state.scale, look.isDark)
             // A soft line where the two pages meet.
             val edge = if (offset > 0) shift else shift + if (state.turnsAcross) Offset(length, 0f) else Offset(0f, length)
             if (state.turnsAcross) drawLine(LINE, edge, edge + Offset(0f, size.height), 1f * density) else drawLine(LINE, edge, edge + Offset(size.width, 0f), 1f * density)
@@ -326,21 +324,11 @@ fun MushafView(state: MushafState, qalun: Boolean, look: MushafLook, onTap: () -
 }
 
 private val LINE = Color(0x40808080)
-private val LIT = Color(0xFFF7DDA0)
-private val LIT_DARK = Color(0xFF4A3A14)
 private const val LARGEST = 1500f
 
-private class Whole(val picture: ImageBitmap, val scale: Float, private val number: Int, private val ayahs: List<PageAyah>) {
+private class Whole(val picture: ImageBitmap, val scale: Float, val lit: Pair<Int, Int>?, private val number: Int, private val ayahs: List<PageAyah>) {
     fun verse(id: Pair<Int, Int>?): List<AyahBox> =
         if (id == null) emptyList() else ayahs.filter { it.surah == id.first && it.ayah == id.second }.flatMap { it.boxes }.map { MushafPainter.placed(number, it) }
-}
-
-/** Colours the paper under a verse and leaves its ink as it is. */
-private fun DrawScope.light(boxes: List<AyahBox>, at: Offset, scale: Float, dark: Boolean) {
-    for (box in boxes) {
-        val corner = at + Offset(box.left, box.top) * scale
-        drawRoundRect(if (dark) LIT_DARK else LIT, corner, Size(box.right - box.left, box.bottom - box.top) * scale, CornerRadius(4 * scale), blendMode = if (dark) BlendMode.Screen else BlendMode.Multiply)
-    }
 }
 
 private class Sharp(val page: Int, val picture: ImageBitmap, val scale: Float, val left: Float, val top: Float)
@@ -353,21 +341,21 @@ private fun DrawScope.page(picture: ImageBitmap?, at: Offset, scale: Float, widt
     )
 }
 
-private fun whole(file: MushafFile, number: Int, look: MushafLook, scale: Float): Whole {
+private fun whole(file: MushafFile, number: Int, look: MushafLook, scale: Float, lit: Pair<Int, Int>?): Whole {
     val used = minOf(scale, LARGEST / MushafFile.WIDTH)
     val width = (MushafFile.WIDTH * used).roundToInt().coerceAtLeast(1)
     val height = (MushafFile.HEIGHT * used).roundToInt().coerceAtLeast(1)
     val page = file.page(number, look.style == MushafLook.TAJWEED)
-    return Whole(MushafPainter.draw(page, look, width, height, used).ready(), scale, number, page.ayahs)
+    return Whole(MushafPainter.draw(page, look, width, height, used, lit = lit).ready(), scale, lit, number, page.ayahs)
 }
 
-private fun part(file: MushafFile, number: Int, look: MushafLook, state: MushafState, scale: Float): Sharp {
+private fun part(file: MushafFile, number: Int, look: MushafLook, state: MushafState, scale: Float, lit: Pair<Int, Int>?): Sharp {
     val corner = state.corner
     val left = (-corner.x / scale).coerceAtLeast(0f)
     val top = (-corner.y / scale).coerceAtLeast(0f)
     val width = minOf(state.view.width, (MushafFile.WIDTH - left) * scale).roundToInt().coerceAtLeast(1)
     val height = minOf(state.view.height, (MushafFile.HEIGHT - top) * scale).roundToInt().coerceAtLeast(1)
-    return Sharp(number, MushafPainter.draw(file.page(number, look.style == MushafLook.TAJWEED), look, width, height, scale, left, top).ready(), scale, left, top)
+    return Sharp(number, MushafPainter.draw(file.page(number, look.style == MushafLook.TAJWEED), look, width, height, scale, left, top, lit).ready(), scale, left, top)
 }
 
 /** Sent to the screen's own memory ahead of time, so that turning does not wait for it. */
