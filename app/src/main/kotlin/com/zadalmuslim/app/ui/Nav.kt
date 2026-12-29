@@ -30,7 +30,7 @@ import com.zadalmuslim.app.R
 
 enum class Screen {
     HOME, QURAN, QIBLA, ADHKAR, MOSQUES,
-    READER, TASBIH, TRACK, RAMADAN, SETTINGS, ALERTS, SOUND, CITY, MATCH, PHONE, PRIVACY,
+    READER, TASBIH, TRACK, RAMADAN, SETTINGS, ALERTS, SOUND, CITY, MATCH, PHONE, PRIVACY, MUEZZINS,
 }
 
 /** The screens opened so far, the one on show last, each with a number it may need. */

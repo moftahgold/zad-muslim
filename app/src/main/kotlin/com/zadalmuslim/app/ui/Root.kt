@@ -1,5 +1,6 @@
 package com.zadalmuslim.app.ui
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
@@ -63,7 +64,7 @@ fun NightButton() {
 }
 
 @Composable
-fun ZadRoot(request: String?, onRequestDone: () -> Unit) {
+fun ZadRoot(request: String?, onRequestDone: () -> Unit, adhan: Uri? = null, onAdhanDone: () -> Unit = {}) {
     val context = LocalContext.current
     val settings by context.zad.settings.flow.collectAsStateWithLifecycle()
     val dark = isNight(settings.night)
@@ -84,7 +85,7 @@ fun ZadRoot(request: String?, onRequestDone: () -> Unit) {
         // Set up in an older version, or on another phone, while this one still holds something back.
         if (settings.askedIn != remember { Phone.installedAt(context) }) {
             val held = remember { needs(context).any { !it.optional && it.granted(context) != true } }
-            if (held && request == null) {
+            if (held && request == null && adhan == null) {
                 Box(Modifier.fillMaxSize().background(palette.ground)) { IntroScreen(settings, again = true) }
                 return@ZadTheme
             }
@@ -100,6 +101,8 @@ fun ZadRoot(request: String?, onRequestDone: () -> Unit) {
             }
             onRequestDone()
         }
+        // A recording sent from another app, such as a browser or a file list.
+        LaunchedEffect(adhan) { if (adhan != null) nav.open(Screen.SOUND) }
         BackHandler(nav.canGoBack) { nav.back() }
         FollowLocation(settings)
         CompositionLocalProvider(LocalNav provides nav) {
@@ -112,7 +115,7 @@ fun ZadRoot(request: String?, onRequestDone: () -> Unit) {
                     transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
                     label = "screen",
                 ) { (screen, argument) ->
-                    saved.SaveableStateProvider("$screen $argument") { Box(Modifier.fillMaxSize()) { Show(screen, argument, settings) } }
+                    saved.SaveableStateProvider("$screen $argument") { Box(Modifier.fillMaxSize()) { Show(screen, argument, settings, adhan, onAdhanDone) } }
                 }
                 if (nav.now.first in TABS && !isTyping()) BottomBar(nav.now.first, nav::tab)
             }
@@ -123,7 +126,7 @@ fun ZadRoot(request: String?, onRequestDone: () -> Unit) {
 private val TABS = setOf(Screen.HOME, Screen.QIBLA, Screen.ADHKAR, Screen.MOSQUES)
 
 @Composable
-private fun Show(screen: Screen, argument: Int, settings: Settings) {
+private fun Show(screen: Screen, argument: Int, settings: Settings, adhan: Uri?, onAdhanDone: () -> Unit) {
     val context = LocalContext.current
     val nav = LocalNav.current
     val change = rememberChange()
@@ -142,10 +145,11 @@ private fun Show(screen: Screen, argument: Int, settings: Settings) {
         Screen.RAMADAN -> RamadanScreen(settings)
         Screen.SETTINGS -> SettingsScreen(settings)
         Screen.ALERTS -> AlertsScreen(settings)
-        Screen.SOUND -> SoundScreen(settings)
+        Screen.SOUND -> SoundScreen(settings, adhan, onAdhanDone)
         Screen.CITY -> CityScreen(settings) { nav.back() }
         Screen.MATCH -> MatchScreen(settings)
         Screen.PHONE -> PhoneScreen()
+        Screen.MUEZZINS -> MuezzinsScreen(argument == 1)
         Screen.PRIVACY -> PrivacyScreen()
     }
 }

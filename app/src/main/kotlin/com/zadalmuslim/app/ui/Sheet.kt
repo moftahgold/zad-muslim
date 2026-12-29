@@ -47,9 +47,12 @@ import com.zadalmuslim.app.R
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** A panel that comes up from below. It closes by its button, by back, by a tap beside it, and by pulling it down. */
+/**
+ * A panel that comes up from below. It closes by its button, by back, by a tap beside it, and by pulling it down.
+ * With little in it, it is not [tall] and takes only the room it needs.
+ */
 @Composable
-fun Sheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+fun Sheet(title: String, onClose: () -> Unit, tall: Boolean = true, content: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     val pull = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -64,11 +67,11 @@ fun Sheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.(
             )
         }
         AnimatedVisibility(
-            shown, Modifier.statusBarsPadding().padding(top = 24.dp).fillMaxHeight(0.92f).widthIn(max = 640.dp),
+            shown, Modifier.statusBarsPadding().padding(top = 24.dp).then(if (tall) Modifier.fillMaxHeight(0.92f) else Modifier).widthIn(max = 640.dp),
             enter = slideInVertically(tween(260)) { it }, exit = slideOutVertically(tween(200)) { it },
         ) {
             Column(
-                Modifier.offset { IntOffset(0, pull.value.roundToInt()) }.fillMaxSize()
+                Modifier.offset { IntOffset(0, pull.value.roundToInt()) }.then(if (tall) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                     .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(palette.ground)
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .navigationBarsPadding().padding(horizontal = 16.dp),

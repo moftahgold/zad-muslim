@@ -251,13 +251,21 @@ fun IntroScreen(settings: Settings, again: Boolean = false) {
 
 /** What to press on the page of the phone, in order. After an attempt that did not work, also where the page is. */
 @Composable
-fun HowTo(need: Need, returned: Boolean, failed: Boolean = returned) = Column(
-    Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).background(palette.card).padding(horizontal = 14.dp, vertical = 12.dp),
+fun HowTo(need: Need, returned: Boolean, failed: Boolean = returned) = Steps(need.how, Modifier.padding(top = 14.dp)) {
+    if (returned) {
+        val nothing = failed && need.granted(LocalContext.current) == false
+        Notice(listOfNotNull("لم يُفعَّل بعد.".takeIf { nothing }, need.place?.let { "إن لم تجده، فمكانه: $it." }).joinToString(" "))
+    }
+}
+
+@Composable
+fun Steps(lines: List<String>, modifier: Modifier = Modifier, after: @Composable () -> Unit = {}) = Column(
+    modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.card).padding(horizontal = 14.dp, vertical = 12.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    need.how.forEachIndexed { i, line ->
+    lines.forEachIndexed { i, line ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (need.how.size > 1) {
+            if (lines.size > 1) {
                 Box(Modifier.padding(top = 2.dp).size(24.dp).background(palette.ground, CircleShape), contentAlignment = Alignment.Center) {
                     Text("${i + 1}", size = 13.sp, weight = FontWeight.SemiBold, color = palette.accent)
                 }
@@ -265,10 +273,7 @@ fun HowTo(need: Need, returned: Boolean, failed: Boolean = returned) = Column(
             Text(line, Modifier.weight(1f), 15.sp, lineHeight = 1.6.em)
         }
     }
-    if (returned) {
-        val nothing = failed && need.granted(LocalContext.current) == false
-        Notice(listOfNotNull("لم يُفعَّل بعد.".takeIf { nothing }, need.place?.let { "إن لم تجده، فمكانه: $it." }).joinToString(" "))
-    }
+    after()
 }
 
 @Composable

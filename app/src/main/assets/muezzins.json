@@ -1,0 +1,36 @@
+{"v": 1, "groups": [
+ {"t": "المسجد الحرام", "i": [
+  {"id": "mulla", "n": "علي أحمد ملا", "a": "شيخ مؤذني المسجد الحرام", "p": "https://audio.islamweb.net/audio/info/3"},
+  {"id": "makkah_fajr", "n": "أذان الفجر من مكة", "a": "من مكة المكرمة", "r": 1, "p": "https://audio.islamweb.net/audio/info/122646"},
+  {"id": "hadrawi", "n": "فاروق حضراوي", "a": "المسجد الحرام", "p": "https://audio.islamweb.net/audio/info/85173"},
+  {"id": "fidah", "n": "نايف فيده", "a": "المسجد الحرام", "p": "https://audio.islamweb.net/audio/info/85149"},
+  {"id": "rammal", "n": "محمد خليل رمل", "a": "المسجد الحرام", "p": "https://audio.islamweb.net/audio/info/4"}]},
+ {"t": "المسجد النبوي والمسجد الأقصى", "i": [
+  {"id": "bukhari", "n": "عصام بخاري", "a": "المسجد النبوي", "p": "https://audio.islamweb.net/audio/info/5"},
+  {"id": "qazzaz", "n": "ناجي قزاز", "a": "المسجد الأقصى", "p": "https://audio.islamweb.net/audio/info/7"},
+  {"id": "aqsa_fajr", "n": "أذان الفجر من القدس", "a": "القدس", "r": 1, "p": "https://audio.islamweb.net/audio/info/122653"}]},
+ {"t": "الخليج", "i": [
+  {"id": "afasy", "n": "مشاري العفاسي", "a": "الكويت", "p": "https://audio.islamweb.net/audio/info/206930"},
+  {"id": "afasy_fajr", "n": "مشاري العفاسي، أذان الفجر", "a": "الكويت", "r": 1, "p": "https://audio.islamweb.net/audio/info/206932"},
+  {"id": "qatami", "n": "ناصر القطامي", "a": "السعودية", "p": "https://audio.islamweb.net/audio/info/317311"},
+  {"id": "dosari", "n": "ياسر الدوسري", "a": "السعودية", "p": "https://audio.islamweb.net/audio/info/319070"},
+  {"id": "zahrani", "n": "منصور الزهراني", "a": "السعودية", "p": "https://audio.islamweb.net/audio/info/425360"},
+  {"id": "tarabulsi", "n": "أحمد الطرابلسي", "a": "الكويت", "p": "https://audio.islamweb.net/audio/info/400249"},
+  {"id": "tarabulsi_fajr", "n": "أحمد الطرابلسي، أذان الفجر", "a": "الكويت", "r": 1, "p": "https://audio.islamweb.net/audio/info/400251"},
+  {"id": "imadi", "n": "أحمد العمادي", "a": "قطر", "p": "https://audio.islamweb.net/audio/info/11"}]},
+ {"t": "مصر", "i": [
+  {"id": "abdulbasit", "n": "عبد الباسط عبد الصمد", "a": "مصر", "p": "https://audio.islamweb.net/audio/info/88633"},
+  {"id": "abdulbasit_fajr", "n": "عبد الباسط عبد الصمد، أذان الفجر", "a": "مصر", "r": 1, "p": "https://audio.islamweb.net/audio/info/404627"},
+  {"id": "husary", "n": "محمود خليل الحصري", "a": "القاهرة", "p": "https://audio.islamweb.net/audio/info/122667"},
+  {"id": "minshawi", "n": "محمد صديق المنشاوي", "a": "مصر", "p": "https://audio.islamweb.net/audio/info/88639"},
+  {"id": "mustafa", "n": "مصطفى إسماعيل", "a": "مصر", "p": "https://audio.islamweb.net/audio/info/176760"},
+  {"id": "rifat", "n": "محمد رفعت", "a": "القاهرة", "p": "https://audio.islamweb.net/audio/info/122665"},
+  {"id": "banna", "n": "محمود علي البنا", "a": "القاهرة", "p": "https://audio.islamweb.net/audio/info/122666"},
+  {"id": "shuaisha", "n": "أبو العينين شعيشع", "a": "القاهرة", "p": "https://audio.islamweb.net/audio/info/122662"},
+  {"id": "nuaina", "n": "أحمد نعينع", "a": "مصر", "p": "https://audio.islamweb.net/audio/info/88640"}]},
+ {"t": "ليبيا ولبنان", "i": [
+  {"id": "dokali", "n": "الدوكالي محمد العالم", "a": "ليبيا", "p": "https://audio.islamweb.net/audio/info/254618"},
+  {"id": "qanioua", "n": "الأمين محمد قنيوه", "a": "ليبيا", "p": "https://audio.islamweb.net/audio/info/412651"},
+  {"id": "abuarqoub", "n": "البهلول أبو عرقوب", "a": "ليبيا", "p": "https://audio.islamweb.net/audio/info/197044"},
+  {"id": "kabbara", "n": "محمد صلاح الدين كبارة", "a": "لبنان", "p": "https://audio.islamweb.net/audio/info/320766"}]}
+]}

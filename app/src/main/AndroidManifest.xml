@@ -51,6 +51,19 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- A recording from a browser, a chat or a file list becomes an adhan. -->
+            <intent-filter android:label="@string/add_adhan">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+            </intent-filter>
+            <intent-filter android:label="@string/add_adhan">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="audio/*" />
+                <data android:scheme="content" android:mimeType="application/ogg" />
+            </intent-filter>
         </activity>
 
         <!-- Opens over the lock screen at prayer time, also before the phone is unlocked for the first time. -->

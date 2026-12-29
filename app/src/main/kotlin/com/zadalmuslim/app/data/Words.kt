@@ -69,4 +69,7 @@ object Words {
         val n = ((left + MINUTE_MS / 2) / MINUTE_MS).toInt().coerceAtLeast(1)
         return "بقيت ${minutes(n)} على ${if (prayer == Prayer.SUNRISE) "الشروق" else "أذان ${prayer.arabic}"}"
     }
+
+    /** The length of a recording, such as 2:21. Empty when it is not known. */
+    fun length(ms: Int): String = if (ms <= 0) "" else "%d:%02d".format(java.util.Locale.ROOT, ms / 60_000, ms / 1000 % 60)
 }

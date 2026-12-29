@@ -3,4 +3,5 @@
     <string name="app_name">زاد المسلم</string>
     <string name="widget_name">مواقيت الصلاة</string>
     <string name="widget_description">الصلاة القادمة وكم بقي عليها، ومواقيت اليوم</string>
+    <string name="add_adhan">أضفه إلى الأذان</string>
 </resources>

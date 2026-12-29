@@ -25,8 +25,16 @@ data class Home(val city: String, val country: String, val place: Place, val zon
 
 /** What sounds at prayer time: something that comes with the app, or a recording the user added. */
 data class AdhanSound(val id: String = DEFAULT, val customName: String = "") {
+    val isOwn: Boolean get() = id.startsWith(OWN)
+
     companion object {
-        const val CUSTOM = "custom"
+        /** A recording of the user begins with this. See [Recordings]. */
+        const val OWN = "own_"
+
+        /** What older versions called the only recording they could keep, and where it lies now. */
+        const val OLD_CUSTOM = "custom"
+        const val OLD_OWN = "own_all"
+        const val OLD_OWN_FAJR = "own_fajr"
         const val DEFAULT = "adhan_khalaf"
 
         /** What everyone got while the app had no adhan. A phone that still has it moves to the adhan. */
@@ -136,7 +144,7 @@ class SettingsStore(context: Context) {
     }
 
     private fun AdhanSound.builtin(here: AdhanSound?): AdhanSound =
-        if (id == AdhanSound.CUSTOM) here?.takeIf { it.id == AdhanSound.CUSTOM } ?: AdhanSound() else this
+        if (isOwn) here?.takeIf { it.isOwn } ?: AdhanSound() else this
 
     /** Forgets everything, as if the app was just installed. */
     @Synchronized
@@ -226,8 +234,14 @@ class SettingsStore(context: Context) {
         putString("askedIn", s.askedIn.toString())
     }
 
-    private fun SharedPreferences.sound(key: String): AdhanSound? =
-        getString(key, null)?.takeIf { it != AdhanSound.OLD_DEFAULT }?.let { AdhanSound(it, getString("${key}Name", "").orEmpty()) }
+    private fun SharedPreferences.sound(key: String): AdhanSound? {
+        val id = when (val stored = getString(key, null)) {
+            null, AdhanSound.OLD_DEFAULT -> return null
+            AdhanSound.OLD_CUSTOM -> if (key == "sound") AdhanSound.OLD_OWN else AdhanSound.OLD_OWN_FAJR
+            else -> stored
+        }
+        return AdhanSound(id, getString("${key}Name", "").orEmpty())
+    }
 
     private fun SharedPreferences.numbers(key: String, default: List<Int>): List<Int> =
         getString(key, null)?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == default.size } ?: default

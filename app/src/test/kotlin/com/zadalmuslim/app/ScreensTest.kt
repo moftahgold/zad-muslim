@@ -8,16 +8,20 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import com.zadalmuslim.app.data.AdhanSound
 import com.zadalmuslim.app.data.Adhkar
 import com.zadalmuslim.app.data.Cities
 import com.zadalmuslim.app.data.Home
 import com.zadalmuslim.app.data.ProgressState
+import com.zadalmuslim.app.data.Recordings
 import com.zadalmuslim.app.data.Settings
 import com.zadalmuslim.app.data.StreetMap
+import com.zadalmuslim.app.data.deviceProtected
 import com.zadalmuslim.app.ui.*
 import com.zadalmuslim.core.*
 import org.junit.Assume
@@ -73,7 +77,7 @@ class ScreensTest(private val look: String) {
         }
         // One after the other, for a screen that is some steps in.
         tap?.split('|')?.forEach {
-            compose.onNodeWithText(it).performClick()
+            (if (it.startsWith('@')) compose.onNodeWithContentDescription(it.drop(1)) else compose.onNodeWithText(it)).performClick()
             compose.mainClock.advanceTimeBy(500)
         }
         // What is read from files comes from other threads.
@@ -108,6 +112,27 @@ class ScreensTest(private val look: String) {
     @Test fun alerts() = shot("alerts") { AlertsScreen(settings) }
     @Test fun sound() = shot("sound") { SoundScreen(settings) }
     @Test fun soundFajr() = shot("soundFajr", tap = "أذان الفجر") { SoundScreen(settings) }
+    private fun recordings(vararg own: Pair<String, Boolean>) {
+        val folder = File(app.deviceProtected().filesDir, "adhan")
+        folder.mkdirs()
+        own.indices.forEach { File(folder, "$it").writeBytes(ByteArray(8)) }
+        File(folder, "list.json").writeText(
+            own.withIndex().joinToString(",", "[", "]") { (i, it) -> """{"id":"own_$i","name":"${it.first}","fajr":${it.second},"length":141000,"muezzin":"${if (i == 0) "afasy" else ""}"}""" },
+        )
+        app.zad.recordings = Recordings(app)
+    }
+    private val afasy = settings.copy(sound = AdhanSound("own_0", "مشاري العفاسي"))
+    @Test fun soundOwn() {
+        recordings("مشاري العفاسي" to false, "مؤذن مسجدنا" to false, "عبد الباسط عبد الصمد، أذان الفجر" to true)
+        shot("soundOwn") { SoundScreen(afasy) }
+    }
+    @Test fun soundEdit() {
+        recordings("مشاري العفاسي" to false)
+        shot("soundEdit", tap = "@عدّل مشاري العفاسي") { SoundScreen(afasy) }
+    }
+    @Test fun muezzins() = recordings("مشاري العفاسي" to false).run { shot("muezzins") { MuezzinsScreen(false) } }
+    @Test fun muezzinsFajr() = shot("muezzinsFajr") { MuezzinsScreen(true) }
+    @Test fun muezzinsGet() = shot("muezzinsGet", tap = "علي أحمد ملا") { MuezzinsScreen(false) }
     @Test fun city() { Cities.load(app); shot("city") { CityScreen(settings) {} } }
     @Test fun match() = shot("match") { MatchScreen(settings.copy(adjustments = listOf(0, 0, 0, 2, 3, -1))) }
     @Test fun phone() = shot("phone") { PhoneScreen() }

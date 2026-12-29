@@ -2,14 +2,12 @@ package com.zadalmuslim.app.alarm
 
 import android.content.Context
 import android.media.MediaPlayer
-import android.net.Uri
 import androidx.annotation.RawRes
 import com.zadalmuslim.app.R
 import com.zadalmuslim.app.data.AdhanSound
 import com.zadalmuslim.app.data.Settings
-import com.zadalmuslim.app.data.deviceProtected
+import com.zadalmuslim.app.zad
 import com.zadalmuslim.core.Prayer
-import java.io.File
 import java.io.IOException
 
 /** What can sound at prayer time: what comes with the app, and the recordings the user adds. */
@@ -40,7 +38,7 @@ object Sounds {
 
     /** The sound that comes with the app, or null for a recording of the user. */
     fun find(sound: AdhanSound): Builtin? =
-        if (sound.id == AdhanSound.CUSTOM) null else (adhans + fajrAdhans + tones).find { it.id == sound.id } ?: adhans.first()
+        if (sound.isOwn) null else (adhans + fajrAdhans + tones).find { it.id == sound.id } ?: adhans.first()
 
     /** What sounds at [prayer]. Until the user picks one for Fajr, an adhan of the app gives way to its Fajr adhan. */
     fun at(prayer: Prayer?, settings: Settings): AdhanSound {
@@ -48,56 +46,26 @@ object Sounds {
         return settings.fajrSound ?: find(settings.sound)?.fajr?.let { AdhanSound(it) } ?: settings.sound
     }
 
-    fun name(sound: AdhanSound): String = find(sound)?.name ?: sound.customName
-
-    /** Kept where it can be read before the first unlock after a restart. */
-    private fun customFile(context: Context, fajr: Boolean) =
-        File(context.deviceProtected().filesDir, if (fajr) "adhan/fajr" else "adhan/all")
-
     /**
-     * Copies a recording the user picked into the app, so that it plays with no connection and even
-     * if the original is moved or deleted.
+     * [settings] with [sound] for Fajr or for the other prayers. A recording for the others lacks the words of Fajr,
+     * so Fajr gets an adhan of its own with the first of them, and the user can still let it follow.
      */
-    @Throws(IOException::class)
-    fun addCustom(context: Context, source: Uri, fajr: Boolean) {
-        val target = customFile(context, fajr)
-        val fresh = File(target.parentFile, "new")
-        target.parentFile?.mkdirs()
-        try {
-            val input = context.contentResolver.openInputStream(source) ?: throw IOException("cannot open")
-            input.use { from -> fresh.outputStream().use { to -> from.copyTo(to) } }
-            // A file that cannot be played must be refused now, not at dawn.
-            val player = MediaPlayer()
-            try {
-                fresh.inputStream().use { player.setDataSource(it.fd) }
-                player.prepare()
-                if (player.duration < 1000) throw IOException("too short")
-            } catch (e: RuntimeException) {
-                throw IOException("cannot play", e)
-            } finally {
-                player.release()
-            }
-            if (!fresh.renameTo(target)) throw IOException("cannot keep")
-        } finally {
-            fresh.delete()
-        }
+    fun choose(settings: Settings, sound: AdhanSound, fajr: Boolean): Settings = when {
+        fajr -> settings.copy(fajrSound = sound)
+        sound.isOwn && !settings.sound.isOwn && settings.fajrSound == null -> settings.copy(sound = sound, fajrSound = AdhanSound(FAJR))
+        else -> settings.copy(sound = sound)
     }
 
-    fun removeCustom(context: Context) {
-        customFile(context, fajr = true).delete()
-        customFile(context, fajr = false).delete()
-    }
+    fun name(sound: AdhanSound): String = find(sound)?.name ?: sound.customName
 
     /** Opens what sounds at [prayer], or an adhan of the app if the recording of the user is gone or broken. */
     fun open(context: Context, prayer: Prayer?, settings: Settings, player: MediaPlayer) =
-        open(context, at(prayer, settings), prayer == Prayer.FAJR, prayer == Prayer.FAJR && settings.fajrSound != null, player)
+        open(context, at(prayer, settings), prayer == Prayer.FAJR, player)
 
-    /** [ownFajr] says which of the two recordings of the user is meant. */
-    fun open(context: Context, sound: AdhanSound, fajr: Boolean, ownFajr: Boolean, player: MediaPlayer) {
-        val file = customFile(context, ownFajr)
-        if (sound.id == AdhanSound.CUSTOM && file.length() > 0) {
+    fun open(context: Context, sound: AdhanSound, fajr: Boolean, player: MediaPlayer) {
+        if (context.zad.recordings.has(sound)) {
             try {
-                file.inputStream().use { player.setDataSource(it.fd) }
+                context.zad.recordings.file(sound.id).inputStream().use { player.setDataSource(it.fd) }
                 player.prepare()
                 return
             } catch (_: IOException) {
