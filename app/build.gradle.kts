@@ -28,6 +28,10 @@ android {
         val sources = (project.findProperty("mushafSources") as String?)
             ?: "https://cdn.jsdelivr.net/gh/moftahgold/zad-mushaf@v1 https://raw.githubusercontent.com/moftahgold/zad-mushaf/v1"
         buildConfigField("String", "MUSHAF_SOURCES", "\"$sources\"")
+        // The pages of the muezzins can move while the app stays the same.
+        val muezzins = (project.findProperty("muezzinsList") as String?)
+            ?: "https://raw.githubusercontent.com/moftahgold/zad-mushaf/HEAD/muezzins.json"
+        buildConfigField("String", "MUEZZINS_LIST", "\"$muezzins\"")
     }
 
     signingConfigs {

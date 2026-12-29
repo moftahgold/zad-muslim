@@ -19,6 +19,13 @@ object TestMushaf {
 
     class Notes(override var wanted: Set<Int> = emptySet()) : MushafPages.Memory {
         var asked = 0
+        override var mayCost = false
+
+        /** Whether the phone is on its own data. */
+        @Volatile
+        var isCostly = false
+
+        override fun mustWait() = isCostly && !mayCost
 
         override fun goOnLater() {
             asked++
@@ -63,7 +70,8 @@ object TestMushaf {
 
     /**
      * How the source answers can be changed at any time: "good", "whole" (knows no ranges), "half" (breaks off
-     * halfway), "damaged", "lost" (404), "login" (the page of a hotel), "slow" (never ends) or "off" (nobody there).
+     * halfway), "damaged", "lost" (404), "login" (the page of a hotel), "shifted" (other bytes), "zipped",
+     * "none" (416), "slow" (never ends) or "off" (nobody there).
      */
     class Server(@Volatile var answer: String) : AutoCloseable {
         val asked = CopyOnWriteArrayList<String>()
@@ -88,6 +96,13 @@ object TestMushaf {
                 "half" -> send(call, 206, part, first, file.size, if (part.size > 150_000) part.size / 2 else part.size)
                 "damaged" -> send(call, 206, part.also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() }, first, file.size)
                 "lost" -> send(call, 404, "Not found".toByteArray())
+                "shifted" -> send(call, 206, part, 0, file.size)
+                "zipped" -> {
+                    call.responseHeaders.add("Content-Encoding", "gzip")
+                    call.sendResponseHeaders(200, 0)
+                    java.util.zip.GZIPOutputStream(call.responseBody).use { it.write(file) }
+                }
+                "none" -> send(call, 416, ByteArray(1))
                 "login" -> send(call, 200, "<html>Welcome</html>".toByteArray())
                 "slow" -> {
                     call.responseHeaders.add("Content-Range", "bytes $first-$last/${file.size}")

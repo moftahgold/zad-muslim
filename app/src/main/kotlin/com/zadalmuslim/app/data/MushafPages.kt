@@ -5,7 +5,6 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.os.Build
 import com.zadalmuslim.app.BuildConfig
 import com.zadalmuslim.app.alarm.MushafJob
 import kotlinx.coroutines.CoroutineScope
@@ -13,9 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -29,22 +26,24 @@ import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.BitSet
 import java.util.Locale
 import java.util.zip.CRC32
 import java.util.zip.InflaterInputStream
+import javax.net.ssl.SSLException
 
-/** Why a page is not there. */
-enum class Trouble { OFFLINE, UNREACHABLE, FULL }
+/** Why a page is not there. COSTLY: there is only the data of the phone, which the reader did not agree to use for all of them. */
+enum class Trouble { OFFLINE, UNREACHABLE, FULL, COSTLY }
 
 /** What a phone has of one riwayah, and what it is still getting. */
 class Shelf(private val pages: BitSet, val wanted: Set<Int> = emptySet(), val trouble: Trouble? = null) {
     val count: Int get() = pages.cardinality()
     val isWhole: Boolean get() = count == Surahs.PAGES
+
+    /** Whether everything that is missing is on its way, and not just some juz. */
+    val isWholeWanted: Boolean get() = wanted.isNotEmpty() && (1..30).all { it in wanted || countOf(MushafPages.pagesOf(it)) == MushafPages.pagesOf(it).count() }
 
     fun has(page: Int): Boolean = pages[page]
 
@@ -78,6 +77,12 @@ class MushafPages internal constructor(
     interface Memory {
         var wanted: Set<Int>
 
+        /** Whether the data of the phone may be used for them. */
+        var mayCost: Boolean
+
+        /** True while there is only a connection that costs, and it may not. */
+        fun mustWait(): Boolean
+
         /** Called when there is something to fetch, so that it also goes on without the app. */
         fun goOnLater()
     }
@@ -86,6 +91,9 @@ class MushafPages internal constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     private var worker: Job? = null
+
+    /** Held while a page is put into the folder or all are taken out, so that the shelf always tells what is there. */
+    private val files = Any()
 
     /** The source that answered last, as an index of [sources]. */
     @Volatile
@@ -99,12 +107,21 @@ class MushafPages internal constructor(
         folder.listFiles { file -> pageOf(file) == null }?.forEach { it.delete() }
     }
 
+    val isQalun: Boolean get() = name == "qalun"
+
     /** Whether the pages know which letters take the colours of tajweed. */
     val hasTajweed: Boolean get() = table.hasTajweed
 
     val size: Long get() = table.size(1..Surahs.PAGES)
 
     fun size(juz: Int): Long = table.size(pagesOf(juz))
+
+    /** The size of the pages that are still missing, of what is wanted or of all. */
+    fun missing(shelf: Shelf): Long =
+        (1..Surahs.PAGES).sumOf { if (shelf.has(it) || shelf.wanted.isNotEmpty() && juzOf(it) !in shelf.wanted) 0L else table.size(it..it) }
+
+    /** The room that the pages take on the phone, apart from those that came with the app. */
+    fun taken(shelf: Shelf): Long = (INSIDE + 1..Surahs.PAGES).sumOf { if (shelf.has(it)) table.size(it..it) else 0L }
 
     /** Fetches a page that is not there yet. Null when the page is there now. */
     suspend fun bring(page: Int): Trouble? {
@@ -131,15 +148,29 @@ class MushafPages internal constructor(
             state.update { if (it.has(number)) it.with(number, false) else it }
             return null
         }
-        return MushafPage.read(number, InflaterInputStream(packed.inputStream()).readBytes(), tajweed && hasTajweed)
+        return MushafPage.read(number, InflaterInputStream(packed.inputStream()).use { it.readBytes() }, tajweed && hasTajweed)
     }
 
-    /** Fetches these juz ahead, one after the other. */
-    fun want(juz: Iterable<Int>) = want { it + juz }
+    /** Fetches a juz ahead, after those that are wanted already. It is small enough for the data of the phone. */
+    fun want(juz: Int) = change {
+        if (it.isEmpty()) memory.mayCost = true
+        it + juz
+    }
 
-    fun forget(juz: Iterable<Int>) = want { it - juz.toSet() }
+    fun wantAll(mayCost: Boolean) = change {
+        memory.mayCost = mayCost
+        (1..30).toSet()
+    }
 
-    private fun want(change: (Set<Int>) -> Set<Int>) {
+    fun forget(juz: Iterable<Int>) = change { it - juz.toSet() }
+
+    /** Goes on with the data of the phone. */
+    fun allowCost() = change {
+        memory.mayCost = true
+        it
+    }
+
+    private fun change(change: (Set<Int>) -> Set<Int>) {
         synchronized(lock) {
             memory.wanted = change(memory.wanted)
             state.update { it.wanting(memory.wanted) }
@@ -162,8 +193,10 @@ class MushafPages internal constructor(
     fun clear() {
         forget(1..30)
         scope.launch {
-            folder.listFiles { file -> pageOf(file) != null }?.forEach { it.delete() }
-            state.update { Shelf(there(), it.wanted, it.trouble) }
+            synchronized(files) {
+                folder.listFiles { file -> pageOf(file) != null }?.forEach { it.delete() }
+                state.update { Shelf(there(), it.wanted, it.trouble) }
+            }
         }
     }
 
@@ -171,20 +204,22 @@ class MushafPages internal constructor(
         var tries = 0
         while (true) {
             val run = nextRun() ?: return
+            if (memory.mustWait()) return stop(Trouble.COSTLY)
             val before = state.value.count
-            val trouble = fetch(run) { juzOf(run.first) in state.value.wanted } ?: continue
+            val trouble = fetch(run) { juzOf(run.first) in state.value.wanted && !memory.mustWait() } ?: continue
             // A connection that breaks now and then still brings pages each time.
             tries = if (state.value.count > before) 0 else tries + 1
             if (trouble != Trouble.FULL && tries < TRIES) {
                 delay(tries * pause)
                 continue
             }
-            synchronized(lock) {
-                worker = null
-                state.update { it.after(trouble) }
-            }
-            return
+            return stop(trouble)
         }
+    }
+
+    private fun stop(trouble: Trouble) = synchronized(lock) {
+        worker = null
+        state.update { it.after(trouble) }
     }
 
     /** The next pages that are missing side by side in a wanted juz. Without any the work is done. */
@@ -214,6 +249,10 @@ class MushafPages internal constructor(
                 return@withContext Trouble.FULL
             } catch (_: AnswerException) {
                 trouble = Trouble.UNREACHABLE
+            } catch (_: SSLException) {
+                // Somebody else answers in its place, or the clock of the phone is far off.
+                ensureActive()
+                trouble = Trouble.UNREACHABLE
             } catch (_: IOException) {
                 // No connection, or one that broke. When this work was called off, that is the reason.
                 ensureActive()
@@ -224,22 +263,11 @@ class MushafPages internal constructor(
         trouble
     }
 
-    private suspend fun receive(source: String, pages: IntRange, needed: () -> Boolean) = coroutineScope {
+    private suspend fun receive(source: String, pages: IntRange, needed: () -> Boolean) {
         val juz = juzOf(pages.first)
         val start = table.size(pagesOf(juz).first until pages.first)
-        val connection = URL("$source/$name/${"%02d".format(Locale.ROOT, juz)}.zad").openConnection() as HttpURLConnection
-        // Reading waits for the network and does not notice that nobody needs the page any more.
-        val end = launch(Dispatchers.IO) {
-            try {
-                awaitCancellation()
-            } finally {
-                connection.disconnect()
-            }
-        }
-        try {
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 15_000
-            connection.setRequestProperty("User-Agent", "ZadAlMuslim/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.APPLICATION_ID})")
+        val connection = Web.open("$source/$name/${"%02d".format(Locale.ROOT, juz)}.zad") { asset("roots.pem") }
+        Web.using(connection) {
             connection.setRequestProperty("Accept-Encoding", "identity")
             connection.setRequestProperty("Range", "bytes=$start-${start + table.size(pages) - 1}")
             val from = when (connection.responseCode) {
@@ -257,8 +285,6 @@ class MushafPages internal constructor(
                 if (!table.fits(page, packed)) throw AnswerException()
                 if (!state.value.has(page)) keep(page, packed)
             }
-        } finally {
-            end.cancel()
         }
     }
 
@@ -269,12 +295,14 @@ class MushafPages internal constructor(
             // The same page can come twice at once, for the reader and with its juz.
             new = File.createTempFile("page-$page-", ".new", folder)
             new.writeBytes(packed)
-            if (!new.renameTo(file(page))) throw IOException()
+            synchronized(files) {
+                if (!new.renameTo(file(page))) throw IOException()
+                state.update { it.with(page, true) }
+            }
         } catch (_: IOException) {
             new?.delete()
             throw FullException()
         }
-        state.update { it.with(page, true) }
     }
 
     private fun file(page: Int) = File(folder, "$page.zad")
@@ -288,7 +316,8 @@ class MushafPages internal constructor(
 
     private fun there() = BitSet(Surahs.PAGES + 1).apply {
         set(1, INSIDE + 1)
-        folder.listFiles().orEmpty().mapNotNull(::pageOf).forEach { set(it) }
+        // A phone that went off while it wrote can have left a file without its content.
+        for (file in folder.listFiles().orEmpty()) pageOf(file)?.let { if (it in 1..Surahs.PAGES && file.length() == table.size(it..it)) set(it) }
     }
 
     /** The size and the checksum of each page. */
@@ -342,12 +371,29 @@ class MushafPages internal constructor(
 
         fun setAsked(context: Context) = prefs(context).edit().putBoolean("asked", true).apply()
 
+        private fun manager(context: Context) = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+        /** Whether the phone is on its own data now. Without any network Android would say yes as well. */
+        fun isCostly(context: Context): Boolean = manager(context).run { activeNetwork != null && isActiveNetworkMetered }
+
         /** Emits when there is a connection, and again each time it comes back. */
         fun connections(context: Context): Flow<Unit> = callbackFlow {
-            val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val manager = manager(context)
             val callback = object : ConnectivityManager.NetworkCallback() {
+                private val good = HashSet<Network>()
+
                 override fun onAvailable(network: Network) {
                     trySend(Unit)
+                }
+
+                // A network is often there before the internet is, as in a hotel that asks for a password first.
+                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                    if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) good -= network
+                    else if (good.add(network)) trySend(Unit)
+                }
+
+                override fun onLost(network: Network) {
+                    good -= network
                 }
             }
             val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
@@ -357,10 +403,16 @@ class MushafPages internal constructor(
     }
 
     private class Notes(private val context: Context, private val name: String) : Memory {
+        override var mayCost: Boolean
+            get() = prefs(context).getBoolean("$name-cost", false)
+            set(value) = prefs(context).edit().putBoolean("$name-cost", value).apply()
+
+        override fun mustWait() = !mayCost && isCostly(context)
+
         override var wanted: Set<Int>
             get() = prefs(context).getStringSet(name, null).orEmpty().mapTo(HashSet()) { it.toInt() }
             set(value) = prefs(context).edit().putStringSet(name, value.mapTo(HashSet()) { "$it" }).apply()
 
-        override fun goOnLater() = MushafJob.schedule(context)
+        override fun goOnLater() = MushafJob.schedule(context, mayCost)
     }
 }

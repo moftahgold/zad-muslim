@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings and reading progress move to a new phone. The list of armed alarms does not. -->
+<!-- Settings and reading progress move to a new phone. The list of armed alarms does not,
+     and neither do the pages of the mushaf with the notes about them. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="device_sharedpref" path="alarms.xml" />
         <exclude domain="device_file" path="adhan" />
+        <exclude domain="sharedpref" path="mushaf.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="device_sharedpref" path="alarms.xml" />
+        <exclude domain="sharedpref" path="mushaf.xml" />
     </device-transfer>
 </data-extraction-rules>

@@ -42,8 +42,8 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
- * The famous muezzins. The app opens the page where the user can get the adhan for their own use, and then takes
- * the file in under the right name.
+ * The famous muezzins. The app opens the page where the user can get the adhan for their own use, and takes
+ * what they get there in under the right name.
  */
 @Composable
 fun MuezzinsScreen(forFajr: Boolean) {
@@ -53,10 +53,14 @@ fun MuezzinsScreen(forFajr: Boolean) {
     val settings by context.zad.settings.flow.collectAsStateWithLifecycle()
     val recordings by context.zad.recordings.flow.collectAsStateWithLifecycle()
     val preview = rememberPreview()
-    val groups = remember { Muezzins.load(context) }
+    var list by remember { mutableStateOf(Muezzins.load(context)) }
     var tab by rememberSaveable { mutableIntStateOf(if (forFajr) 1 else 0) }
     var opened by rememberSaveable { mutableStateOf("") }
+    // The way through the browser or the files of the phone, for when the page does not work here.
+    var other by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) { Muezzins.refresh(context)?.let { list = it } }
 
     fun use(recording: Recording) = change { Sounds.choose(it, AdhanSound(recording.id, recording.name), recording.fajr) }
 
@@ -74,7 +78,7 @@ fun MuezzinsScreen(forFajr: Boolean) {
             )
         }
     }) {
-        for (group in groups) {
+        for (group in list.groups) {
             val shown = group.muezzins.filter { it.fajr == (tab == 1) }
             if (shown.isEmpty()) continue
             section("$tab ${group.title}") {
@@ -110,17 +114,27 @@ fun MuezzinsScreen(forFajr: Boolean) {
         }
         section("whose") {
             Text(
-                "التسجيلات ملك لأصحابها، لذلك لا نضعها في التطبيق إلا بإذنهم. صفحات المؤذنين في موقع إسلام ويب التابع لوزارة الأوقاف في قطر.",
+                list.note,
                 Modifier.padding(horizontal = 6.dp, vertical = 4.dp), 13.sp, color = palette.muted,
             )
         }
     }
-    groups.flatMap { it.muezzins }.find { it.id == opened }?.let { muezzin ->
-        GetSheet(muezzin, onClose = { opened = "" }) { recording ->
-            use(recording)
-            message = "أُضيف أذان ${muezzin.name}، وسيُسمع عند الأذان"
-        }
+    val all = list.groups.flatMap { it.muezzins }
+    fun added(recording: Recording) {
+        use(recording)
+        message = "أُضيف أذان ${recording.name}، وسيُسمع عند الأذان"
+        opened = ""
     }
+    all.find { it.id == opened }?.let { muezzin ->
+        MuezzinPage(
+            muezzin, onClose = { opened = "" }, onAdded = ::added,
+            onOther = {
+                other = muezzin.id
+                opened = ""
+            },
+        )
+    }
+    all.find { it.id == other }?.let { muezzin -> GetSheet(muezzin, onClose = { other = "" }, onAdded = ::added) }
 }
 
 @Composable
@@ -172,7 +186,7 @@ private fun GetSheet(muezzin: Muezzin, onClose: () -> Unit, onAdded: (Recording)
         }
         Steps(
             listOf(
-                "افتح صفحته في موقع إسلام ويب واستمع إليه، ثم اضغط «تحميل المادة».",
+                "افتح صفحته في ${muezzin.site} من متصفح هاتفك، ثم اضغط «${muezzin.button}».",
                 "عد إلى هنا واضغط «اختر الملف»، وستجده في التنزيلات.",
             ),
         )

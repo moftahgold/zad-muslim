@@ -2,7 +2,6 @@ package com.zadalmuslim.app.data
 
 import android.content.Context
 import android.util.LruCache
-import com.zadalmuslim.app.BuildConfig
 import com.zadalmuslim.core.DAY_MS
 import com.zadalmuslim.core.Place
 import com.zadalmuslim.core.VectorTile
@@ -21,8 +20,6 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.ln
@@ -233,19 +230,16 @@ class StreetMap(private val folder: File, private val download: (String) -> Byte
         internal var shared: StreetMap? = null
 
         fun get(context: Context): StreetMap = shared ?: synchronized(this) {
-            shared ?: StreetMap(File(context.applicationContext.cacheDir, "streets"), ::fetch).also { shared = it }
+            shared ?: context.applicationContext.let { app -> StreetMap(File(app.cacheDir, "streets")) { fetch(app, it) } }.also { shared = it }
         }
 
-        private fun fetch(address: String): ByteArray? {
+        private fun fetch(context: Context, address: String): ByteArray? {
             val connection = try {
-                URL(address).openConnection() as HttpURLConnection
+                Web.open(address) { context.assets.open("roots.pem") }
             } catch (_: IOException) {
                 return null
             }
             return try {
-                connection.connectTimeout = 10_000
-                connection.readTimeout = 15_000
-                connection.setRequestProperty("User-Agent", "ZadAlMuslim/${BuildConfig.VERSION_NAME} (Android; ${BuildConfig.APPLICATION_ID})")
                 when (connection.responseCode) {
                     200 -> connection.inputStream.use { it.readBytes() }.takeIf { it.size <= LARGEST }
                     // An empty square of the sea.

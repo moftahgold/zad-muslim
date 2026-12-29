@@ -2,4 +2,6 @@
 <full-backup-content>
     <exclude domain="device_sharedpref" path="alarms.xml" />
     <exclude domain="device_file" path="adhan" />
+    <!-- The pages stay behind, so a new phone asks again how to get them. -->
+    <exclude domain="sharedpref" path="mushaf.xml" />
 </full-backup-content>

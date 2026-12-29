@@ -117,7 +117,7 @@ class SoundsTest {
 
     @Test
     fun `every famous muezzin has a name and a page`() {
-        val all = Muezzins.load(app).flatMap { it.muezzins }
+        val all = Muezzins.load(app).groups.flatMap { it.muezzins }
         assertTrue(all.size >= 25 && all.any { it.fajr })
         assertEquals(all.size, all.map { it.id }.toSet().size)
         assertTrue(all.all { it.page.startsWith("https://") && it.name.isNotBlank() })

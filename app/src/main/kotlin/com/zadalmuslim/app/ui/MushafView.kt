@@ -62,6 +62,7 @@ import com.zadalmuslim.app.data.Trouble
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -250,6 +251,11 @@ class MushafState(private val scope: CoroutineScope, start: Int) {
         attempt++
     }
 
+    /** The same, without a word about it. */
+    internal fun tryQuietly() {
+        attempt++
+    }
+
     /** What the pages on the screen depend on, apart from their look and size. */
     internal fun asked(shelf: Shelf) = Asked(page, lit, shelf.has(page), attempt)
 
@@ -283,10 +289,12 @@ fun MushafView(state: MushafState, pages: MushafPages, look: MushafLook, onTap: 
     LaunchedEffect(pages, look, state.view) {
         if (state.view == Size.Zero) return@LaunchedEffect
         state.begin()
+        var last = 0
         snapshotFlow { state.asked(shelf) }.collectLatest { asked ->
             val near = listOf(asked.page, asked.page + 1, asked.page - 1, asked.page + 2).filter { it in 1..Surahs.PAGES }
             pictures.keys.filter { it !in near }.forEach { pictures.remove(it) }
-            state.trouble = null
+            if (asked.page != last) state.trouble = null
+            last = asked.page
             // After the page itself come those that need no connection.
             for (number in near.sortedBy { if (it == asked.page) 0 else if (pages.shelf.value.has(it)) 1 else 2 }) {
                 val scale = state.base
@@ -300,15 +308,27 @@ fun MushafView(state: MushafState, pages: MushafPages, look: MushafLook, onTap: 
         }
     }
     // A page that could not be fetched comes by itself as soon as there is a connection.
-    LaunchedEffect(state) { MushafPages.connections(context).collect { if (state.trouble != null) state.tryAgain() } }
+    LaunchedEffect(state) { MushafPages.connections(context).collect { if (state.trouble != null) state.tryQuietly() } }
+    // And when nothing tells that it is back, as behind a router that stays on.
+    LaunchedEffect(state.trouble) {
+        while (state.trouble != null) {
+            delay(15_000)
+            state.tryQuietly()
+        }
+    }
     LaunchedEffect(pages, look, state.view) {
-        snapshotFlow { Triple(state.page, state.scale, state.pan) to Pair(state.moving || state.turn != 0f, state.lit) }.collectLatest { (at, now) ->
-            val (page, scale, _) = at
+        snapshotFlow {
+            // Whether the page is there belongs to it: one that comes while it is zoomed has to become sharp too.
+            Triple(state.page to (pictures[state.page] != null), state.scale, state.pan) to Pair(state.moving || state.turn != 0f, state.lit)
+        }.collectLatest { (at, now) ->
+            val (place, scale, _) = at
+            val (page, isThere) = place
             val (moving, lit) = now
             if (sharp?.page != page) sharp = null
-            if (moving || state.view == Size.Zero || scale <= state.base * 1.02f && scale * MushafPage.WIDTH <= LARGEST) return@collectLatest
-            kotlinx.coroutines.delay(90)
-            sharp = withContext(Dispatchers.Default) { part(pages, page, look, state, scale, lit) }
+            if (!isThere || moving || state.view == Size.Zero || scale <= state.base * 1.02f && scale * MushafPage.WIDTH <= LARGEST) return@collectLatest
+            delay(90)
+            // It can have been taken off the phone while it is open.
+            sharp = if (pages.bring(page) != null) null else withContext(Dispatchers.Default) { part(pages, page, look, state, scale, lit) }
         }
     }
     SideEffect { state.isShown = pictures[state.page] != null }
@@ -318,7 +338,8 @@ fun MushafView(state: MushafState, pages: MushafPages, look: MushafLook, onTap: 
         if (verse.isNotEmpty()) state.lookAt((verse.minOf { it.top } + verse.maxOf { it.bottom }) / 2)
     }
 
-    val label = "صفحة ${state.page} من المصحف، سورة ${Surahs.names[Surahs.onPage(state.page) - 1]}"
+    val missing = if (state.isShown || shelf.has(state.page)) "" else "، لم تنزل بعد"
+    val label = "صفحة ${state.page} من المصحف، سورة ${Surahs.names[Surahs.onPage(state.page) - 1]}$missing"
     Canvas(
         modifier.clipToBounds().onSizeChanged { state.view = it.toSize() }
             .semantics {

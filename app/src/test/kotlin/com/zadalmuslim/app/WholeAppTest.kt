@@ -93,6 +93,8 @@ class WholeAppTest {
             if (row == "صوت الأذان") {
                 press("مشاهير المؤذنين")
                 press("أضف")
+                compose.waitUntil(5000) { shows("تحميل المادة") }
+                press("أضفه من المتصفح أو من ملفاتك")
                 compose.waitUntil(5000) { shows("افتح صفحته") }
                 press("أغلق")
                 press("رجوع")

@@ -64,7 +64,7 @@ class MushafPagesTest {
     fun `a juz comes in one piece and leaves out what is there`() = with("good") { server ->
         val pages = phone(server)
         pages.bring(590)
-        pages.want(listOf(30))
+        pages.want(30)
         pages.finish()
         assertEquals(23, pages.shelf.value.countOf(MushafPages.pagesOf(30)))
         assertEquals("the page, and the parts before and after it", 3, server.asked.size)
@@ -76,7 +76,7 @@ class MushafPagesTest {
     @Test
     fun `the whole mushaf comes`() = with("good") { server ->
         val pages = phone(server)
-        pages.want(1..30)
+        pages.wantAll(mayCost = false)
         pages.finish()
         assertTrue(pages.shelf.value.isWhole)
         assertNull(pages.shelf.value.trouble)
@@ -87,7 +87,8 @@ class MushafPagesTest {
     @Test
     fun `a connection that breaks again and again still brings all`() = with("half") { server ->
         val pages = phone(server)
-        pages.want(listOf(12, 13))
+        pages.want(12)
+        pages.want(13)
         // Each time some pages come before it breaks, and it goes on by itself.
         pages.finish()
         assertNull(pages.shelf.value.trouble)
@@ -131,7 +132,7 @@ class MushafPagesTest {
         val server = TestMushaf.server("good").apply { close() }
         val pages = phone(server)
         runBlocking { assertEquals(Trouble.OFFLINE, pages.bring(100)) }
-        pages.want(listOf(5))
+        pages.want(5)
         pages.finish()
         assertEquals(Trouble.OFFLINE, pages.shelf.value.trouble)
         assertEquals(setOf(5), notes.wanted)
@@ -139,7 +140,7 @@ class MushafPagesTest {
 
     @Test
     fun `it goes on after the app was closed`() = with("off") { server ->
-        phone(server).apply { want(listOf(2)) }.finish()
+        phone(server).apply { want(2) }.finish()
         server.answer = "good"
         val again = phone(server)
         assertEquals(setOf(2), again.shelf.value.wanted)
@@ -160,7 +161,7 @@ class MushafPagesTest {
     @Test
     fun `it stops when it is told to and gives the room back`() = with("good") { server ->
         val pages = phone(server)
-        pages.want(1..30)
+        pages.wantAll(mayCost = false)
         withTimeout(10_000) { while (pages.shelf.value.count < 30) delay(5) }
         pages.forget(1..30)
         withTimeout(10_000) { while (pages.goOn() != null) delay(5) }
@@ -192,8 +193,97 @@ class MushafPagesTest {
         folder.writeText("")
         val pages = phone(server)
         assertEquals(Trouble.FULL, pages.bring(100))
-        pages.want(listOf(3))
+        pages.want(3)
         pages.finish()
         assertEquals(Trouble.FULL, pages.shelf.value.trouble)
+    }
+
+    @Test
+    fun `the data of the phone is used only when that was agreed`() = with("good") { server ->
+        val pages = phone(server)
+        notes.isCostly = true
+        pages.wantAll(mayCost = false)
+        pages.finish()
+        assertEquals(Trouble.COSTLY, pages.shelf.value.trouble)
+        assertTrue(server.asked.isEmpty())
+        // The page that is open is not held back.
+        assertNull(pages.bring(300))
+        // On the way out of the house.
+        notes.isCostly = false
+        pages.goOn()
+        withTimeout(10_000) { while (pages.shelf.value.count < 30) delay(5) }
+        notes.isCostly = true
+        withTimeout(10_000) { while (pages.shelf.value.trouble != Trouble.COSTLY) delay(5) }
+        assertTrue(pages.shelf.value.count < Surahs.PAGES)
+        pages.allowCost()
+        pages.finish()
+        assertTrue(pages.shelf.value.isWhole)
+        assertEquals(0L, pages.missing(pages.shelf.value))
+    }
+
+    @Test
+    fun `a single juz may use the data of the phone`() = with("good") { server ->
+        val pages = phone(server)
+        notes.isCostly = true
+        pages.want(9)
+        pages.finish()
+        assertEquals(20, pages.shelf.value.countOf(MushafPages.pagesOf(9)))
+        assertTrue(!pages.shelf.value.isWholeWanted)
+        // But it does not open the way for all others.
+        pages.wantAll(mayCost = false)
+        pages.finish()
+        assertEquals(Trouble.COSTLY, pages.shelf.value.trouble)
+        assertTrue(pages.shelf.value.isWholeWanted)
+    }
+
+    @Test
+    fun `a file without its content does not count`() = with("good") { server ->
+        phone(server).bring(300)
+        File(folder, "300.zad").writeBytes(ByteArray(0))
+        File(folder, "301.zad").writeBytes(ByteArray(900))
+        File(folder, "9999.zad").writeBytes(ByteArray(9))
+        val again = phone(server)
+        assertEquals(3, again.shelf.value.count)
+        assertEquals(0L, again.taken(again.shelf.value))
+        assertNull(again.bring(300))
+        assertNotNull(again.page(300))
+    }
+
+    @Test
+    fun `a page can be opened while its juz is on the way`() = with("good") { server ->
+        val pages = phone(server)
+        pages.want(7)
+        val juz = MushafPages.pagesOf(7)
+        for (n in listOf(juz.last, juz.first, juz.first + 9)) {
+            assertNull(pages.bring(n))
+            assertNotNull(pages.page(n))
+        }
+        pages.finish()
+        assertEquals(juz.count(), pages.shelf.value.countOf(juz))
+        assertEquals(juz.count(), folder.list()!!.size)
+    }
+
+    @Test
+    fun `what was called off can be asked for again at once`() = with("good") { server ->
+        val pages = phone(server)
+        repeat(5) {
+            pages.wantAll(mayCost = false)
+            delay(30)
+            pages.clear()
+        }
+        pages.want(4)
+        withTimeout(20_000) { while (pages.shelf.value.wanted.isNotEmpty()) delay(10) }
+        for (n in MushafPages.pagesOf(4)) if (pages.shelf.value.has(n)) assertNotNull("$n", pages.page(n))
+        assertNull(pages.bring(65))
+        assertNotNull(pages.page(65))
+    }
+
+    @Test
+    fun `answers that do not fit are not kept`() {
+        for (answer in listOf("shifted", "zipped", "none")) with(answer) { server ->
+            val pages = phone(server)
+            assertEquals(answer, Trouble.UNREACHABLE, pages.bring(100))
+            assertTrue(folder.list().isNullOrEmpty())
+        }
     }
 }

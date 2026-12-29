@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zadalmuslim.app.R
+import com.zadalmuslim.app.data.Mushaf
 import com.zadalmuslim.app.data.MushafLook
 import com.zadalmuslim.app.data.MushafPages
 import com.zadalmuslim.app.data.Shelf
@@ -49,14 +50,9 @@ internal fun megabytes(bytes: Long): String {
     return (if (size < 9.95) String.format(Locale.ROOT, "%.1f", size) else "${Math.round(size)}") + " ميغابايت"
 }
 
-private fun missing(pages: MushafPages, shelf: Shelf): Long = (1..30).sumOf { juz ->
-    val range = MushafPages.pagesOf(juz)
-    pages.size(juz) * range.count { !shelf.has(it) } / range.count()
-}
-
 /** What stands in the place of a page until it is there. The page can still be turned beside it. */
 @Composable
-internal fun PageOnItsWay(state: MushafState, look: MushafLook, modifier: Modifier = Modifier) {
+internal fun PageOnItsWay(state: MushafState, pages: MushafPages, look: MushafLook, modifier: Modifier = Modifier) {
     if (state.isShown) return
     // Most pages are there in a moment, and a word about each would only flicker.
     var isSlow by remember(state.page) { mutableStateOf(false) }
@@ -65,19 +61,23 @@ internal fun PageOnItsWay(state: MushafState, look: MushafLook, modifier: Modifi
         isSlow = true
     }
     val trouble = state.trouble
-    if (!isSlow && trouble == null) return
+    // A page that is on the phone is only being drawn.
+    if (trouble == null && (!isSlow || pages.shelf.value.has(state.page))) return
     val ink = Color(if (look.isDark) 0xFFECF3EE else 0xFF17231E)
     val soft = Color(if (look.isDark) 0xFFB6C4BC else 0xFF4F5B55)
     Column(
-        modifier.widthIn(max = 340.dp).padding(horizontal = 24.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        modifier.widthIn(max = 340.dp).padding(horizontal = 24.dp).semantics { liveRegion = LiveRegionMode.Polite }
+            // With very large letters on a low screen. Otherwise the page is still turned from here too.
+            .then(if (isTight()) Modifier.verticalScroll(rememberScrollState()) else Modifier),
         Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally,
     ) {
         Icon(if (trouble == null) R.drawable.ic_cloud_down else R.drawable.ic_quran, 34.dp, soft)
         val (title, about) = when (trouble) {
             null -> "جارٍ تنزيل الصفحة ${state.page}" to "تنزل مرة واحدة، ثم تبقى في هاتفك."
-            Trouble.OFFLINE -> "لا إنترنت الآن" to "الصفحة ${state.page} لم تنزل بعد. ستظهر وحدها حين يعود الاتصال، ثم تبقى في هاتفك."
-            Trouble.UNREACHABLE -> "تعذّر تنزيل الصفحة ${state.page}" to "المصدر لا يستجيب الآن. حاول بعد قليل."
+            Trouble.OFFLINE -> "تعذّر الاتصال بالإنترنت" to
+                "الصفحة ${state.page} من ${nameOf(pages.isQalun)} لم تنزل بعد. ستظهر وحدها حين يعود الاتصال، ثم تبقى في هاتفك."
             Trouble.FULL -> "ذاكرة الهاتف ممتلئة" to "أفرغ مساحة صغيرة في هاتفك، ثم حاول مرة أخرى."
+            else -> "تعذّر تنزيل الصفحة ${state.page}" to "الخادم لا يستجيب الآن، وسيحاول التطبيق مرة أخرى بعد قليل."
         }
         Text(title, size = 17.sp, weight = FontWeight.SemiBold, color = ink, align = TextAlign.Center)
         Text(about, size = 14.sp, color = soft, align = TextAlign.Center)
@@ -85,57 +85,93 @@ internal fun PageOnItsWay(state: MushafState, look: MushafLook, modifier: Modifi
     }
 }
 
-/** The whole mushaf: how much of it is on the phone, and the way to get the rest or to give the room back. */
+private enum class Question { NONE, COST, DELETE }
+
+/** One riwayah as a whole: how much of it is on the phone, and the way to get the rest or to give the room back. */
 @Composable
-internal fun WholeMushaf(pages: MushafPages, modifier: Modifier = Modifier) {
+internal fun WholeMushaf(pages: MushafPages, modifier: Modifier = Modifier, asksCost: Boolean = false) {
+    val context = LocalContext.current
     val shelf by pages.shelf.collectAsState()
-    var asks by remember(pages) { mutableStateOf(false) }
+    var question by remember(pages) { mutableStateOf(if (asksCost) Question.COST else Question.NONE) }
     val isComing = shelf.wanted.isNotEmpty()
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.card).padding(14.dp),
         Arrangement.spacedBy(10.dp),
     ) {
-        val (title, about) = when {
-            shelf.isWhole -> "المصحف كامل في هاتفك" to "يعمل بلا إنترنت، وحجمه ${megabytes(pages.size)}."
-            shelf.trouble != null -> when (shelf.trouble) {
-                Trouble.FULL -> "ذاكرة الهاتف ممتلئة" to "بقي ${megabytes(missing(pages, shelf))}. أفرغ مساحة، ثم أكمل."
-                Trouble.UNREACHABLE -> "توقف التنزيل قليلًا" to "المصدر لا يستجيب الآن، وسيكمل وحده بعد قليل."
-                else -> "توقف التنزيل لغياب الإنترنت" to "سيكمل وحده من حيث توقف حين يعود الاتصال."
-            }
-            shelf.wanted.size == 1 -> "جارٍ تنزيل الجزء ${shelf.wanted.first()}" to progressOf(shelf)
-            isComing -> "جارٍ تنزيل المصحف" to progressOf(shelf)
-            else -> "نزّل المصحف كاملًا" to "${megabytes(missing(pages, shelf))}، ثم يعمل كله بلا إنترنت."
-        }
+        val (title, about) = stateOf(pages, shelf)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(42.dp).background(palette.tint, RoundedCornerShape(14.dp)), Alignment.Center) {
                 Icon(if (shelf.isWhole) R.drawable.ic_check else R.drawable.ic_cloud_down, 22.dp, palette.accent)
             }
             Column(Modifier.weight(1f)) {
-                Text(title, size = 16.sp, weight = FontWeight.SemiBold)
+                Text(title, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, 16.sp, FontWeight.SemiBold)
                 Text(about, size = 13.sp, color = palette.muted)
             }
         }
-        if (isComing) ProgressLine(shelf.count / Surahs.PAGES.toFloat())
+        if (isComing) reach(shelf).let { (there, all) -> ProgressLine(there / all.toFloat()) }
         val soft = palette.ground
         when {
-            asks -> {
-                Text("تُحذف صفحات هذه الرواية من هاتفك، وتبقى علاماتك ووردك. وتنزل الصفحة من جديد حين تفتحها.", size = 14.sp)
+            question == Question.COST -> {
+                Text("أنت على بيانات الهاتف. سيأخذ التنزيل ${megabytes(pages.missing(shelf))} من باقتك.", size = 14.sp)
                 Buttons {
-                    SoftButton("احذفها", { asks = false; pages.clear() }, Modifier.weight(1f), background = soft)
-                    SoftButton("أبقها", { asks = false }, Modifier.weight(1f), background = soft)
+                    SoftButton("نزّل الآن", { question = Question.NONE; pages.wantAll(mayCost = true) }, Modifier.weight(1f), background = palette.tint)
+                    SoftButton("انتظر واي فاي", { question = Question.NONE; pages.wantAll(mayCost = false) }, Modifier.weight(1f), background = soft)
                 }
             }
-            shelf.isWhole -> SoftButton("احذفه من الهاتف", { asks = true }, Modifier.fillMaxWidth(), background = soft)
+            question == Question.DELETE -> {
+                Text("تُحذف صفحات ${nameOf(pages.isQalun)} من هاتفك، وتبقى علاماتك ووردك. وتحتاج بعدها إلى الإنترنت لتنزل كل صفحة حين تفتحها.", size = 14.sp)
+                Buttons {
+                    SoftButton("احذفها", { question = Question.NONE; pages.clear() }, Modifier.weight(1f), background = soft)
+                    SoftButton("أبقها", { question = Question.NONE }, Modifier.weight(1f), background = soft)
+                }
+            }
             isComing -> Buttons {
-                if (shelf.trouble != null) SoftButton("أكمل الآن", { pages.goOn() }, Modifier.weight(1f), background = palette.tint)
+                when (shelf.trouble) {
+                    null -> Unit
+                    Trouble.COSTLY -> SoftButton("أكمل ببيانات الهاتف", pages::allowCost, Modifier.weight(1.5f), background = palette.tint)
+                    else -> SoftButton("أكمل الآن", { pages.goOn() }, Modifier.weight(1f), background = palette.tint)
+                }
                 SoftButton("أوقف التنزيل", { pages.forget(1..30) }, Modifier.weight(1f), background = soft)
             }
-            else -> MainButton("نزّل الكل", { pages.want(1..30) }, Modifier.fillMaxWidth(), 50.dp, 16.sp)
+            !shelf.isWhole -> MainButton("نزّل الكل", {
+                if (MushafPages.isCostly(context)) question = Question.COST else pages.wantAll(mayCost = false)
+            }, Modifier.fillMaxWidth(), 50.dp, 16.sp)
+        }
+        val taken = pages.taken(shelf)
+        if (question == Question.NONE && taken > 0 && (!isComing || shelf.trouble == Trouble.FULL)) {
+            SoftButton("احذف ما نزل، ${megabytes(taken)}", { question = Question.DELETE }, Modifier.fillMaxWidth(), background = soft)
         }
     }
 }
 
-private fun progressOf(shelf: Shelf) = "وصلت ${Words.counted(shelf.count, "صفحة", "صفحتان", "صفحات", "صفحة")} من ${Surahs.PAGES}. ويمكنك أن تقرأ الآن."
+/** What there is to say about it, as a title and a line below. */
+private fun stateOf(pages: MushafPages, shelf: Shelf): Pair<String, String> {
+    val name = nameOf(pages.isQalun)
+    val left = megabytes(pages.missing(shelf))
+    val reached = reach(shelf).let { (there, all) -> "وصلت ${Words.counted(there, "صفحة", "صفحتان", "صفحات", "صفحة")} من $all." }
+    return when (shelf.trouble) {
+        Trouble.FULL -> "ذاكرة الهاتف ممتلئة" to "$reached أفرغ مساحة قدرها $left، ثم أكمل."
+        Trouble.UNREACHABLE -> "توقف التنزيل قليلًا" to "$reached الخادم لا يستجيب الآن، وسيكمل التطبيق وحده بعد قليل."
+        Trouble.OFFLINE -> "تعذّر الاتصال بالإنترنت" to "$reached وسيكمل التنزيل وحده حين يعود الاتصال."
+        Trouble.COSTLY -> "التنزيل ينتظر شبكة واي فاي" to "$reached وبقي $left."
+        null -> when {
+            shelf.isWhole -> "$name كاملة في هاتفك" to "تعمل بلا إنترنت."
+            shelf.wanted.isEmpty() -> "نزّل $name كاملة" to "$left، ثم تعمل كلها بلا إنترنت."
+            else -> when {
+                shelf.isWholeWanted -> "جارٍ تنزيل $name"
+                shelf.wanted.size == 1 -> "جارٍ تنزيل الجزء ${shelf.wanted.first()}"
+                else -> "جارٍ تنزيل ${Words.counted(shelf.wanted.size, "جزء", "جزأين", "أجزاء", "جزءًا")}"
+            } to "$reached ويمكنك أن تقرأ الآن."
+        }
+    }
+}
+
+/** How many pages are there, and of how many: of all, or of the juz that are wanted. */
+private fun reach(shelf: Shelf): Pair<Int, Int> {
+    if (shelf.wanted.isEmpty() || shelf.isWholeWanted) return shelf.count to Surahs.PAGES
+    val juz = shelf.wanted.map(MushafPages::pagesOf)
+    return juz.sumOf(shelf::countOf) to juz.sumOf { it.count() }
+}
 
 @Composable
 private fun Buttons(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) =
@@ -149,32 +185,46 @@ internal fun KeepJuz(pages: MushafPages, shelf: Shelf, juz: Int) {
     when {
         there == range.count() -> Box(Modifier.size(48.dp), Alignment.Center) { Icon(R.drawable.ic_check, 20.dp, palette.accent, "الجزء $juz في هاتفك") }
         juz in shelf.wanted -> Box(
-            Modifier.size(48.dp).pressable("جارٍ تنزيل الجزء $juz، وصلت $there من ${range.count()} صفحة. اضغط لإيقافه") { pages.forget(listOf(juz)) },
+            Modifier.size(48.dp).pressable(
+                when {
+                    shelf.trouble != null -> "توقف تنزيل الجزء $juz، وصلت $there من ${range.count()} صفحة"
+                    juz == shelf.wanted.min() -> "جارٍ تنزيل الجزء $juz، وصلت $there من ${range.count()} صفحة"
+                    else -> "الجزء $juz ينتظر دوره"
+                } + ". اضغط لإلغائه",
+            ) { pages.forget(listOf(juz)) },
             Alignment.Center,
         ) {
             // Those whose turn has not come yet only show that they wait.
             if (there == 0) Icon(R.drawable.ic_clock, 20.dp, palette.muted)
-            else Text("${there * 100 / range.count()}%", size = 13.sp, weight = FontWeight.SemiBold, color = palette.accent, maxLines = 1)
+            else Text("${there * 100 / range.count()}%", size = 13.sp.upTo(1.4f), weight = FontWeight.SemiBold, color = palette.accent, maxLines = 1)
         }
         else -> RoundButton(
-            R.drawable.ic_cloud_down, "نزّل الجزء $juz، ${megabytes(pages.size(juz))}", { pages.want(listOf(juz)) },
+            R.drawable.ic_cloud_down, "نزّل الجزء $juz، ${megabytes(pages.size(juz))}", { pages.want(juz) },
             background = Color.Transparent, color = palette.muted,
         )
     }
 }
 
-/** Asked once, when the mushaf is opened for the first time. */
+/** Asked once, when the mushaf is opened for the first time: which riwayah, and how it gets to the phone. */
 @Composable
-internal fun ColumnScope.HowToKeep(pages: MushafPages, close: () -> Unit) = Column(
+internal fun ColumnScope.HowToKeep(mushaf: Mushaf, pages: MushafPages, change: ((Mushaf) -> Mushaf) -> Unit, close: () -> Unit) = Column(
     Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), Arrangement.spacedBy(10.dp),
 ) {
-    Text("ليبقى التطبيق خفيفًا، تُنزَّل صفحات المصحف على حدة. كل صفحة تنزل تبقى في هاتفك، وتقرؤها بعد ذلك بلا إنترنت.", size = 15.sp, color = palette.muted)
-    Choice(R.drawable.ic_cloud_down, "نزّله كاملًا الآن", "${megabytes(pages.size)}، ويمكنك أن تقرأ أثناء التنزيل", isMain = true) {
-        pages.want(1..30)
-        close()
+    val context = LocalContext.current
+    val shelf by pages.shelf.collectAsState()
+    var asksCost by remember(pages) { mutableStateOf(false) }
+    Text("لا تأتي صفحات المصحف مع التطبيق ليبقى خفيفًا، بل تنزل من الإنترنت. وكل صفحة تنزل تبقى في هاتفك، وتقرؤها بعد ذلك بلا إنترنت.", size = 15.sp, color = palette.muted)
+    RiwayahSwitcher(mushaf, change)
+    if (asksCost || shelf.isWhole || shelf.wanted.isNotEmpty()) {
+        WholeMushaf(pages, asksCost = asksCost)
+        MainButton("ابدأ القراءة", close, Modifier.fillMaxWidth())
+    } else {
+        Choice(R.drawable.ic_cloud_down, "نزّلها كاملة الآن", "${megabytes(pages.missing(shelf))}، ويمكنك أن تقرأ أثناء التنزيل", isMain = true) {
+            if (MushafPages.isCostly(context)) asksCost = true else pages.wantAll(mayCost = false)
+        }
+        Choice(R.drawable.ic_quran, "صفحة صفحة وأنا أقرأ", "تنزل الصفحة حين تفتحها، ${megabytes(pages.size / Surahs.PAGES * 20)} لكل 20 صفحة", isMain = false, close)
     }
-    Choice(R.drawable.ic_quran, "صفحة صفحة وأنا أقرأ", "تنزل الصفحة حين تفتحها، ${megabytes(pages.size / Surahs.PAGES * 20)} لكل 20 صفحة", isMain = false, close)
-    Text("ولتنزيل جزء واحد، افتح الفهرس ثم «الأجزاء».", size = 13.sp, color = palette.muted)
+    Text("وتجد تنزيل المصحف كاملًا، أو جزء واحد، في الفهرس ثم «الأجزاء».", size = 13.sp, color = palette.muted)
 }
 
 @Composable

@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -19,6 +21,7 @@ import com.zadalmuslim.app.data.AdhanSound
 import com.zadalmuslim.app.data.Adhkar
 import com.zadalmuslim.app.data.Cities
 import com.zadalmuslim.app.data.Home
+import com.zadalmuslim.app.data.MushafPages
 import com.zadalmuslim.app.data.ProgressState
 import com.zadalmuslim.app.data.Recordings
 import com.zadalmuslim.app.data.Settings
@@ -137,7 +140,8 @@ class ScreensTest(private val look: String) {
     }
     @Test fun muezzins() = recordings("مشاري العفاسي" to false).run { shot("muezzins") { MuezzinsScreen(false) } }
     @Test fun muezzinsFajr() = shot("muezzinsFajr") { MuezzinsScreen(true) }
-    @Test fun muezzinsGet() = shot("muezzinsGet", tap = "علي أحمد ملا") { MuezzinsScreen(false) }
+    @Test fun muezzinsGet() = shot("muezzinsGet", tap = "علي أحمد ملا|أضفه من المتصفح أو من ملفاتك") { MuezzinsScreen(false) }
+    @Test fun muezzinsPage() = shot("muezzinsPage", tap = "علي أحمد ملا") { MuezzinsScreen(false) }
     @Test fun city() { Cities.load(app); shot("city") { CityScreen(settings) {} } }
     @Test fun match() = shot("match") { MatchScreen(settings.copy(adjustments = listOf(0, 0, 0, 2, 3, -1))) }
     @Test fun phone() = shot("phone") { PhoneScreen() }
@@ -160,12 +164,19 @@ class ScreensTest(private val look: String) {
         }
     }
     @Test fun quranFirst() = mushaf("quranFirst", "slow") { QuranScreen(progress, 1) }
+    @Test fun quranFirstComing() = mushaf("quranFirstComing", "half", 30, tap = "قالون عن نافع|نزّلها كاملة الآن|نزّل الآن") {
+        val own = remember { mutableStateOf(progress.mushaf) }
+        Sheet("كيف تريد المصحف؟", {}, tall = false) { close -> HowToKeep(own.value, MushafPages.get(app, own.value.qalun), { own.value = it(own.value) }, close) }
+    }
+    @Test fun quranCost() = mushaf("quranCost", "good") {
+        Sheet("نسخة المصحف", {}, tall = false) { WholeMushaf(MushafPages.get(app, true), asksCost = true) }
+    }
     @Test fun quranOffline() = mushaf("quranOffline", "off", tap = "صفحة صفحة وأنا أقرأ") { QuranScreen(progress, 50) }
     @Test fun quranComing() = mushaf("quranComing", "slow", tap = "صفحة صفحة وأنا أقرأ") { QuranScreen(progress.copy(mushaf = progress.mushaf.copy(paper = 3)), 50) }
     @Test fun quranJuz() = mushaf("quranJuz", "good", tap = "الأجزاء") {
         Sheet("الفهرس", {}) { MushafIndex(progress.mushaf, rememberMushafState(50), {}) {} }
     }
-    @Test fun quranJuzComing() = mushaf("quranJuzComing", "half", 30, tap = "الأجزاء|نزّل الكل") {
+    @Test fun quranJuzComing() = mushaf("quranJuzComing", "half", 30, tap = "الأجزاء|نزّل الكل|نزّل الآن") {
         Sheet("الفهرس", {}) { MushafIndex(progress.mushaf, rememberMushafState(50), {}) {} }
     }
     @Test fun quranLook() = shot("quranLook") {

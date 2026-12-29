@@ -1,28 +1,104 @@
 package com.zadalmuslim.app.data
 
 import android.content.Context
+import com.zadalmuslim.app.BuildConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
+import java.io.IOException
 
 /**
  * One famous muezzin. The recordings belong to their owners, so none of them is in the app until the owner
- * agrees: [page] is where the user can hear the adhan and get it for their own use. One whose owner has agreed
- * moves to [com.zadalmuslim.app.alarm.Sounds].
+ * agrees: [page] is where the user can hear the adhan and get it for their own use, with the button named
+ * [button] on the [site]. One whose owner has agreed moves to [com.zadalmuslim.app.alarm.Sounds].
  */
-data class Muezzin(val id: String, val name: String, val about: String, val fajr: Boolean, val page: String)
+data class Muezzin(
+    val id: String,
+    val name: String,
+    val about: String,
+    val fajr: Boolean,
+    val page: String,
+    val site: String,
+    val button: String,
+)
 
 data class MuezzinGroup(val title: String, val muezzins: List<Muezzin>)
 
+/** [note] says whose the recordings are and where the pages come from. */
+class MuezzinList(val version: Int, val note: String, val groups: List<MuezzinGroup>)
+
+/**
+ * The list comes with the app. A newer one is fetched now and then, because the pages can move or close
+ * while the app on the phone stays the same.
+ */
 object Muezzins {
-    fun load(context: Context): List<MuezzinGroup> {
-        val groups = JSONObject(context.assets.open("muezzins.json").use { String(it.readBytes()) }).getJSONArray("groups")
-        return List(groups.length()) { groups.getJSONObject(it) }.map { group ->
-            val items = group.getJSONArray("i")
-            MuezzinGroup(
-                group.getString("t"),
-                List(items.length()) { items.getJSONObject(it) }.map {
-                    Muezzin(it.getString("id"), it.getString("n"), it.getString("a"), it.optInt("r") == 1, it.getString("p"))
-                },
-            )
+    private const val LARGEST = 200_000
+    private const val DAY = 24 * 3600_000L
+
+    fun load(context: Context): MuezzinList {
+        val own = parse(context.assets.open("muezzins.json").use { it.readBytes().decodeToString() })
+        val newer = try {
+            parse(file(context).readText())
+        } catch (_: IOException) {
+            null
+        } catch (_: JSONException) {
+            null
         }
+        return newer?.takeIf { it.version > own.version } ?: own
+    }
+
+    /** Null when there is nothing newer. */
+    suspend fun refresh(context: Context, address: String = BuildConfig.MUEZZINS_LIST): MuezzinList? = withContext(Dispatchers.IO) {
+        val prefs = context.applicationContext.getSharedPreferences("muezzins", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("asked", 0) in 0 until DAY) return@withContext null
+        try {
+            val connection = Web.open(address) { context.assets.open("roots.pem") }
+            val text = Web.using(connection) {
+                if (connection.responseCode != 200 || connection.contentLength > LARGEST) throw IOException()
+                connection.inputStream.use { it.readBytes() }.decodeToString()
+            }
+            prefs.edit().putLong("asked", now).apply()
+            val list = parse(text)
+            if (list.version <= load(context).version) return@withContext null
+            file(context).writeText(text)
+            list
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IOException) {
+            null
+        } catch (_: JSONException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
+    private fun file(context: Context) = File(context.applicationContext.noBackupFilesDir, "muezzins.json")
+
+    /** Throws a [JSONException] for a list that cannot be shown in full. */
+    internal fun parse(text: String): MuezzinList {
+        val all = JSONObject(text)
+        val groups = all.getJSONArray("groups")
+        return MuezzinList(
+            all.getInt("v"),
+            all.getString("note"),
+            List(groups.length()) { groups.getJSONObject(it) }.map { group ->
+                val items = group.getJSONArray("i")
+                MuezzinGroup(group.getString("t"), List(items.length()) { muezzin(items.getJSONObject(it), all) })
+            },
+        )
+    }
+
+    private fun muezzin(item: JSONObject, all: JSONObject): Muezzin {
+        val page = item.getString("p")
+        if (!page.startsWith("https://") && !BuildConfig.DEBUG) throw JSONException("not https")
+        return Muezzin(
+            item.getString("id"), item.getString("n"), item.getString("a"), item.optInt("r") == 1, page,
+            item.optString("site").ifEmpty { all.getString("site") }, item.optString("button").ifEmpty { all.getString("button") },
+        )
     }
 }

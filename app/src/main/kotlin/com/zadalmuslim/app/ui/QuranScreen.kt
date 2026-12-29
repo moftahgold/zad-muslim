@@ -85,7 +85,7 @@ private const val READ_AFTER = 20_000L
 
 private fun surahOf(page: Int) = "سورة ${Surahs.names[Surahs.onPage(page) - 1]}"
 
-private fun nameOf(qalun: Boolean) = if (qalun) "رواية قالون" else "رواية حفص"
+internal fun nameOf(qalun: Boolean) = if (qalun) "رواية قالون" else "رواية حفص"
 
 /** [open] is a page to start at, or zero for the page read last. */
 @Composable
@@ -104,11 +104,17 @@ fun QuranScreen(progress: ProgressState, open: Int) {
 
     LaunchedEffect(state.page) {
         change { it.copy(page = state.page) }
+    }
+    LaunchedEffect(state.page, state.isShown) {
+        if (!state.isShown) return@LaunchedEffect
         delay(READ_AFTER)
         store.readPage(state.page)
     }
     // What was to be fetched ahead goes on whenever there is a connection.
-    LaunchedEffect(pages) { MushafPages.connections(context).collect { pages.goOn() } }
+    LaunchedEffect(pages) {
+        pages.goOn()
+        MushafPages.connections(context).collect { pages.goOn() }
+    }
     // The screen stays on while the mushaf is open.
     DisposableEffect(view) {
         view.keepScreenOn = true
@@ -140,7 +146,7 @@ fun QuranScreen(progress: ProgressState, open: Int) {
                         .then(if (bars) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()),
                 ) {
                     MushafView(state, pages, look, { if (state.lit != null) state.lit = null else bars = !bars }, Modifier.fillMaxSize())
-                    PageOnItsWay(state, look, Modifier.align(Alignment.Center))
+                    PageOnItsWay(state, pages, look, Modifier.align(Alignment.Center))
                     if (state.page in mushaf.marks) {
                         Icon(
                             R.drawable.ic_bookmark_full, 30.dp, if (look.isDark) Color(0xFFE3C383) else Color(0xFF785A19), "صفحة عليها علامة",
@@ -160,7 +166,7 @@ fun QuranScreen(progress: ProgressState, open: Int) {
         when (sheet) {
             "index" -> Sheet("الفهرس", { sheet = "" }) { close -> MushafIndex(mushaf, state, ::change, close = close) }
             "look" -> Sheet("نسخة المصحف", { sheet = "" }) { MushafLooks(mushaf, ::change) }
-            "keep" -> Sheet("كيف تريد المصحف؟", { sheet = ""; MushafPages.setAsked(context) }, tall = false) { close -> HowToKeep(pages, close) }
+            "keep" -> Sheet("كيف تريد المصحف؟", { sheet = ""; MushafPages.setAsked(context) }, tall = false) { close -> HowToKeep(mushaf, pages, ::change, close) }
         }
     }
 }
@@ -366,13 +372,16 @@ private fun IndexRow(number: String?, name: String, about: String, page: String,
 }
 
 @Composable
+internal fun RiwayahSwitcher(mushaf: Mushaf, change: ((Mushaf) -> Mushaf) -> Unit) = Switcher(
+    listOf("حفص عن عاصم", "قالون عن نافع"), if (mushaf.qalun) 1 else 0, { i -> change { it.copy(qalun = i == 1) } },
+    background = palette.card, thumb = palette.thumb, onThumb = palette.accent,
+)
+
+@Composable
 internal fun ColumnScope.MushafLooks(mushaf: Mushaf, change: ((Mushaf) -> Mushaf) -> Unit) = Column(
     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
-    Switcher(
-        listOf("حفص عن عاصم", "قالون عن نافع"), if (mushaf.qalun) 1 else 0, { i -> change { it.copy(qalun = i == 1) } },
-        background = palette.card, thumb = palette.thumb, onThumb = palette.accent,
-    )
+    RiwayahSwitcher(mushaf, change)
     val context = LocalContext.current
     WholeMushaf(remember(mushaf.qalun) { MushafPages.get(context, mushaf.qalun) })
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
