@@ -298,7 +298,9 @@ fun TextLink(text: String, onClick: () -> Unit) = Box(
 ) { Text(text, size = 15.sp, weight = FontWeight.Medium, color = palette.accent) }
 
 @Composable
-private fun Arch(icon: Int, modifier: Modifier) = Box(modifier, contentAlignment = Alignment.TopCenter) {
+private fun Arch(icon: Int, modifier: Modifier) = BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
+    // Where only a strip is left for it, the pattern alone looks better than a tiny arch.
+    if (maxHeight < 96.dp) return@BoxWithConstraints
     val gold = palette.gold
     val ground = palette.sky
     Canvas(Modifier.fillMaxSize().padding(top = 24.dp).clearAndSetSemantics {}) {
@@ -314,7 +316,7 @@ private fun Arch(icon: Int, modifier: Modifier) = Box(modifier, contentAlignment
     Box(Modifier.fillMaxSize().padding(top = 24.dp), contentAlignment = Alignment.Center) {
         BoxWithConstraints(contentAlignment = Alignment.Center) {
             val size = minOf(132.dp, maxHeight * 0.6f)
-            if (size >= 36.dp) Box(Modifier.size(size).background(palette.ground, CircleShape), contentAlignment = Alignment.Center) { Icon(icon, size * 0.485f) }
+            Box(Modifier.size(size).background(palette.ground, CircleShape), contentAlignment = Alignment.Center) { Icon(icon, size * 0.485f) }
         }
     }
 }

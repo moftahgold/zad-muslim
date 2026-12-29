@@ -39,7 +39,8 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun PhoneScreen(onDone: (() -> Unit)? = null) {
-    val back = LocalNav.current::back.takeIf { onDone == null }
+    // At the first start there is no way back yet, and nothing that could navigate.
+    val back = if (onDone == null) LocalNav.current::back else null
     val context = LocalContext.current
     var visits by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { visits++ }
