@@ -8,6 +8,8 @@ import sys
 import numpy as np
 
 RATE = 44100
+# Nothing in the tones is above 5400 Hz, so half of this holds all of it. Vorbis keeps such pure tones in fewer bytes than Opus.
+KEPT_RATE = 16000
 
 
 def bell(freq, seconds, partials, decay):
@@ -42,7 +44,8 @@ def tune(notes, step, partials, decay, ring, rounds, gap):
 def save(path, wave):
     pcm = (wave * 32767).astype('<i2').tobytes()
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(RATE), '-ac', '1', '-i', '-',
-                    '-c:a', 'libvorbis', '-q:a', '3', path], input=pcm, check=True)
+                    '-af', f'aresample={KEPT_RATE}:resampler=soxr:precision=28', '-c:a', 'libvorbis', '-q:a', '5', path],
+                   input=pcm, check=True)
 
 
 def main(folder):
