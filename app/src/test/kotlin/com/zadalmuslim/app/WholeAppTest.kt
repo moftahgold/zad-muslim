@@ -101,8 +101,18 @@ class WholeAppTest {
             assertTrue(row, shows("الإعدادات"))
         }
         press("رجوع")
+        TestMushaf.server("good").use(::throughTheMushaf)
+        press("رجوع")
+        compose.waitUntil(5000) { shows("متبقي على") }
+    }
+
+    /** On a phone that has none of its pages yet. */
+    private fun throughTheMushaf(source: TestMushaf.Server) {
+        TestMushaf.empty(ApplicationProvider.getApplicationContext(), source.address)
         press(hasText("المصحف"))
-        compose.waitUntil(5000) { shows("صفحة 1") }
+        compose.waitUntil(5000) { shows("كيف تريد المصحف؟") }
+        press("صفحة صفحة وأنا أقرأ")
+        compose.waitUntil(5000) { shows("صفحة 1") && !shows("كيف تريد المصحف؟") }
         press("نسخة المصحف وألوانه")
         compose.waitUntil(5000) { shows("أحكام التجويد") }
         press("أحكام التجويد")
@@ -110,7 +120,10 @@ class WholeAppTest {
         press("الفهرس والعلامات")
         press("البقرة")
         compose.waitUntil(5000) { shows("صفحة 2") }
-        press("رجوع")
-        compose.waitUntil(5000) { shows("متبقي على") }
+        press("الصفحة التالية")
+        press("الصفحة التالية")
+        compose.waitUntil(20_000) { shows("صفحة 4") && !shows("جارٍ تنزيل الصفحة 4") }
+        assertTrue(source.asked.any { "hafs/01.zad" in it })
+        assertTrue(!shows("لا إنترنت الآن"))
     }
 }
