@@ -17,6 +17,7 @@ import com.zadalmuslim.core.MINUTE_MS
 class WatchdogJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Alarms.armAll(this)
+        if (Alarms.heldAgain(this)) Notices.held(this)
         return false
     }
 

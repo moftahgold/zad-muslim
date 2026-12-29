@@ -53,6 +53,8 @@ data class Settings(
     val clock24: Boolean = false,
     val night: Night = Night.SYSTEM,
     val introDone: Boolean = false,
+    /** The install in which the permissions of the phone were gone through. See [Phone.installedAt]. */
+    val askedIn: Long = 0,
 ) {
     val calculation: CalculationSettings
         get() = CalculationSettings(
@@ -182,6 +184,7 @@ class SettingsStore(context: Context) {
             clock24 = p.getBoolean("clock24", false),
             night = Night.entries.getOrElse(p.getInt("night", 0)) { Night.SYSTEM },
             introDone = p.getBoolean("introDone", false),
+            askedIn = p.getString("askedIn", null)?.toLongOrNull() ?: 0,
         )
     }
 
@@ -220,6 +223,7 @@ class SettingsStore(context: Context) {
         putBoolean("clock24", s.clock24)
         putInt("night", s.night.ordinal)
         putBoolean("introDone", s.introDone)
+        putString("askedIn", s.askedIn.toString())
     }
 
     private fun SharedPreferences.sound(key: String): AdhanSound? =

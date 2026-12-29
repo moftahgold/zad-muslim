@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.zadalmuslim.app.BuildConfig
 import com.zadalmuslim.app.R
 import com.zadalmuslim.app.alarm.Alarms
@@ -84,7 +86,20 @@ fun SettingsScreen(settings: Settings) {
                     "التنبيهات", "قبل الصلاة، ومستوى الصوت، والفقاعات", R.drawable.ic_bell, amber = true,
                     onClick = { nav.open(Screen.ALERTS) },
                 ) { Chevron() }
-                SettingRow("ضبط الهاتف", "ليصلك الأذان والشاشة مقفلة", R.drawable.ic_phone, last = true, onClick = { nav.open(Screen.PHONE) }) { Chevron() }
+                val context = LocalContext.current
+                var visits by remember { mutableIntStateOf(0) }
+                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { visits++ }
+                val held = remember(visits) { needs(context).count { !it.optional && it.granted(context) == false } }
+                SettingRow(
+                    "ضبط الهاتف",
+                    when (held) {
+                        0 -> "ليصلك الأذان والشاشة مقفلة"
+                        1 -> "بقي إذن واحد ليصلك الأذان في وقته"
+                        2 -> "بقي إذنان ليصلك الأذان في وقته"
+                        else -> "بقيت $held أذونات ليصلك الأذان في وقته"
+                    },
+                    R.drawable.ic_phone, amber = held > 0, last = true, onClick = { nav.open(Screen.PHONE) },
+                ) { Chevron() }
             }
             Gap(10.dp)
         }

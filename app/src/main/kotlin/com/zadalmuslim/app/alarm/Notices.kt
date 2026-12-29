@@ -31,6 +31,7 @@ object Notices {
     private const val KAHF_ID = 4
     private const val PLACE_ID = 5
     private const val SUHOOR_ID = 6
+    private const val HELD_ID = 7
 
     private const val ADHAN = "adhan"
     private const val ADHAN_SOUND = "adhan_sound"
@@ -217,6 +218,16 @@ object Notices {
             .setContentTitle("تغيّرت منطقتك الزمنية")
             .setContentText("افتح التطبيق لتصبح المواقيت حسب مكانك الجديد، مثل $guess")
             .setContentIntent(app(context))
+            .setAutoCancel(true),
+    )
+
+    /** The phone has limited the app again by itself. See [Alarms.heldAgain]. */
+    fun held(context: Context) = post(
+        context, HELD_ID,
+        builder(context, LEAD)
+            .setContentTitle("أعاد هاتفك تقييد التطبيق")
+            .setContentText("قد يتأخر الأذان. اضغط هنا لترفع القيد.")
+            .setContentIntent(app(context, MainActivity.OPEN_PHONE))
             .setAutoCancel(true),
     )
 

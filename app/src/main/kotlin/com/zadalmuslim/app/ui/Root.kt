@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -30,6 +31,7 @@ import com.zadalmuslim.app.alarm.Alarms
 import com.zadalmuslim.app.alarm.Events
 import com.zadalmuslim.app.data.Adhkar
 import com.zadalmuslim.app.data.Night
+import com.zadalmuslim.app.data.Phone
 import com.zadalmuslim.app.data.Settings
 import com.zadalmuslim.app.data.Surahs
 import com.zadalmuslim.app.zad
@@ -79,12 +81,21 @@ fun ZadRoot(request: String?, onRequestDone: () -> Unit) {
             Box(Modifier.fillMaxSize().background(palette.ground).imePadding()) { IntroScreen(settings) }
             return@ZadTheme
         }
+        // Set up in an older version, or on another phone, while this one still holds something back.
+        if (settings.askedIn != remember { Phone.installedAt(context) }) {
+            val held = remember { needs(context).any { !it.optional && it.granted(context) != true } }
+            if (held && request == null) {
+                Box(Modifier.fillMaxSize().background(palette.ground)) { IntroScreen(settings, again = true) }
+                return@ZadTheme
+            }
+        }
         val nav = rememberSaveable(saver = Nav.saver) { Nav(mutableStateListOf(Screen.HOME to 0)) }
         LaunchedEffect(request) {
             when (request) {
                 null -> return@LaunchedEffect
                 MainActivity.OPEN_MORNING -> nav.open(Screen.READER, Adhkar.load(context).morning.index)
                 MainActivity.OPEN_EVENING -> nav.open(Screen.READER, Adhkar.load(context).evening.index)
+                MainActivity.OPEN_PHONE -> nav.open(Screen.PHONE)
                 MainActivity.OPEN_KAHF -> nav.open(Screen.QURAN, Surahs.firstPage[Surahs.KAHF - 1])
             }
             onRequestDone()

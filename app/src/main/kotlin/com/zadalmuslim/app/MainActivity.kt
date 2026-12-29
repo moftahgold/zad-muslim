@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Opening the app always puts the alarms right, whatever happened to them.
         Alarms.armAll(this)
+        // Remembers what is granted, so that the phone taking it back is noticed.
+        Alarms.heldAgain(this)
         zad.progress.refreshDay()
     }
 
@@ -39,5 +41,6 @@ class MainActivity : ComponentActivity() {
         const val OPEN_MORNING = "morning"
         const val OPEN_EVENING = "evening"
         const val OPEN_KAHF = "kahf"
+        const val OPEN_PHONE = "phone"
     }
 }

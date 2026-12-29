@@ -61,16 +61,21 @@ class ScreensTest(private val look: String) {
         if (look == "huge") org.robolectric.RuntimeEnvironment.setFontScale(2f)
     }
 
-    private fun shot(name: String, waits: Int = 12, tap: String? = null, content: @Composable () -> Unit) {
+    private fun shot(name: String, waits: Int = 12, tap: String? = null, maker: String? = null, content: @Composable () -> Unit) {
         val only = System.getProperty("screens")
         Assume.assumeTrue(only.isNullOrEmpty() || name in only.split(','))
         compose.mainClock.autoAdvance = false
+        maker?.let { org.robolectric.shadows.ShadowBuild.setManufacturer(it) }
         compose.setContent {
             ZadTheme(look == "night") {
                 CompositionLocalProvider(LocalNav provides Nav(mutableStateListOf(Screen.HOME to 0)), content = content)
             }
         }
-        tap?.let { compose.onNodeWithText(it).performClick() }
+        // One after the other, for a screen that is some steps in.
+        tap?.split('|')?.forEach {
+            compose.onNodeWithText(it).performClick()
+            compose.mainClock.advanceTimeBy(500)
+        }
         // What is read from files comes from other threads.
         repeat(waits) {
             compose.mainClock.advanceTimeBy(200)
@@ -107,6 +112,11 @@ class ScreensTest(private val look: String) {
     @Test fun match() = shot("match") { MatchScreen(settings.copy(adjustments = listOf(0, 0, 0, 2, 3, -1))) }
     @Test fun phone() = shot("phone") { PhoneScreen() }
     @Test fun intro() = shot("intro") { IntroScreen(settings) }
+    @Test fun introHonor() = shot("introHonor", tap = "ابدأ|ليس الآن|ليس الآن|ليس الآن|ليس الآن", maker = "HONOR") { IntroScreen(settings, again = true) }
+    @Test fun introBattery() = shot("introBattery", tap = "ابدأ|ليس الآن|ليس الآن|ليس الآن", maker = "HONOR") { IntroScreen(settings, again = true) }
+    @Test fun introBubbles() = shot("introBubbles", tap = "ابدأ|ليس الآن|ليس الآن|ليس الآن|ليس الآن|ليس الآن", maker = "HONOR") { IntroScreen(settings, again = true) }
+    @Test fun introReady() = shot("introReady", tap = "ابدأ|ليس الآن|ليس الآن|ليس الآن|ليس الآن|ليس الآن|ليس الآن", maker = "HONOR") { IntroScreen(settings, again = true) }
+    @Test fun phoneHonor() = shot("phoneHonor", maker = "HONOR") { PhoneScreen() }
     @Test fun privacy() = shot("privacy") { PrivacyScreen() }
     @Test fun adhkar() = shot("adhkar") { WithBar(Screen.ADHKAR) { AdhkarScreen(settings, progress) } }
     @Test fun reader() = shot("reader") { ReaderScreen(Adhkar.load(app).evening.index, progress) }

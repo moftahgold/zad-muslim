@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,7 +41,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,57 +55,67 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.zadalmuslim.app.R
 import com.zadalmuslim.app.alarm.Alarms
+import com.zadalmuslim.app.data.Locator
 import com.zadalmuslim.app.data.Phone
 import com.zadalmuslim.app.data.Settings
 
-private class Step(val icon: Int, val title: String, val about: String, val yes: String, val no: String)
+private const val WELCOME = "welcome"
+private const val PLACE = "place"
+private const val READY = "ready"
 
-private val steps = listOf(
-    Step(
-        R.drawable.ic_pin, "مواقيت مدينتك",
-        "نستخدم موقعك التقريبي أثناء فتح التطبيق للمواقيت والقبلة، ويبقى على هاتفك. قائمة المساجد محفوظة في التطبيق، ولا تُطلب من الإنترنت إلا رسوم الشوارع.",
-        "استخدم موقعي", "اختر مدينتي بنفسي",
-    ),
-    Step(R.drawable.ic_bell, "أذان لا يفوتك", "نرسل لك الأذان والتنبيه الذي يسبقه، ولا نرسل أي إعلان.", "اسمح بالإشعارات", "ليس الآن"),
-    Step(
-        R.drawable.ic_alarm, "في دقيقته تمامًا", "يحتاج الأذان إلى إذن المنبهات الدقيقة. سنفتح لك إعدادات الهاتف لتفعّله.",
-        "افتح الإعدادات", "ليس الآن",
-    ),
-    Step(
-        R.drawable.ic_beads, "ذكر يمر بك", "تظهر فقاعة الذكر فوق التطبيقات الأخرى. لا يقرأ التطبيق ما على شاشتك، وتوقفها متى شئت.",
-        "فعّل الفقاعات", "لا أريدها",
-    ),
-)
-
-/** The first start: one permission at a time, each with its reason, and all of them can be passed. */
+/**
+ * The first start: one permission at a time, each with its reason and what to press, and all of them can be passed.
+ * [again] is for an app that is already set up on a phone that still holds something back.
+ */
 @Composable
-fun IntroScreen(settings: Settings) {
+fun IntroScreen(settings: Settings, again: Boolean = false) {
     val context = LocalContext.current
     val change = rememberChange()
-    var step by rememberSaveable { mutableIntStateOf(0) }
+    val all = remember { needs(context) }
+    // Fixed at the start, so that the line of steps does not change its length on the way.
+    val stages = rememberSaveable {
+        ArrayList<String>().apply {
+            add(WELCOME)
+            if (!again) add(PLACE)
+            all.filter { it.key != Need.SILENCE && it.granted(context) != true }.forEach { add(it.key) }
+            add(READY)
+        }
+    }
+    var at by rememberSaveable { mutableIntStateOf(0) }
     var choosingCity by rememberSaveable { mutableStateOf(false) }
     var readingPrivacy by rememberSaveable { mutableStateOf(false) }
-    // Set while a system screen is open, so that coming back with the permission moves on.
+    // The page of the phone was opened, and then the user came back from it.
     var asked by rememberSaveable { mutableStateOf(false) }
+    var returned by rememberSaveable { mutableStateOf(false) }
+
+    val stage = stages[at]
+    val need = all.find { it.key == stage }
 
     fun finish() {
-        change { it.copy(introDone = true) }
+        change { it.copy(introDone = true, askedIn = Phone.installedAt(context)) }
         Alarms.armAll(context)
     }
 
-    fun next() {
+    fun go(to: Int) {
         asked = false
-        var to = step + 1
-        // What an older phone grants by itself is not asked for.
-        while (to in 1..3 && isGranted(context, to)) to++
-        if (to > 3) finish() else step = to
+        returned = false
+        at = to.coerceIn(0, stages.lastIndex)
+    }
+
+    fun next() {
+        var to = at + 1
+        // One page of the phone can grant more than one thing.
+        while (to < stages.lastIndex && all.find { it.key == stages[to] }?.granted?.invoke(context) == true) to++
+        go(to)
     }
 
     val location = rememberLocation(onFound = ::next)
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { next() }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) next() else returned = true }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (asked && step > 0 && isGranted(context, step)) next()
+        if (!asked) return@LifecycleEventEffect
+        asked = false
+        if (need?.granted?.invoke(context) == true) next() else returned = true
     }
 
     if (choosingCity) {
@@ -117,78 +131,113 @@ fun IntroScreen(settings: Settings) {
         PrivacyScreen(onBack = { readingPrivacy = false })
         return
     }
-    BackHandler(step > 0) { step-- }
+    BackHandler(at > 0) { go(at - 1) }
+    if (stage == READY) {
+        PhoneScreen(onDone = ::finish)
+        return
+    }
 
-    val now = steps[step]
+    fun open() {
+        // Android asks by itself once or twice. After a refusal only its settings are left.
+        if (stage == Need.NOTIFY && !returned && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        asked = true
+        need?.open?.invoke(context)
+    }
+
+    val icon = need?.icon ?: if (stage == PLACE) R.drawable.ic_pin else R.drawable.ic_mosque
+    val title = need?.title ?: when {
+        stage == PLACE -> "مواقيت مدينتك"
+        again -> "أكمل ضبط هاتفك"
+        else -> "أهلًا بك في زاد المسلم"
+    }
+    val about = need?.about ?: when {
+        stage == PLACE -> message(location.finding)
+            ?: "نستخدم موقعك التقريبي أثناء فتح التطبيق للمواقيت والقبلة، ويبقى على هاتفك."
+        again -> "بقيت أذونات يحتاج إليها الأذان ليصلك في وقته والشاشة مقفلة. نفتح لك كل صفحة ونخبرك بما تضغطه."
+        else -> "ليصلك الأذان في وقته والشاشة مقفلة، يحتاج التطبيق إلى أذونات من هاتفك. نشرح كل إذن قبل طلبه، ولك أن تتخطى ما لا تريده."
+    }
+    // Nobody can tell whether a maker's own switch is on, so the user says it.
+    val told = returned && need != null && need.granted(context) == null
+
     val picture = @Composable { modifier: Modifier ->
         Box(modifier) {
             Box(Modifier.fillMaxSize().girih(fadeDown = false))
-            Arch(now.icon, Modifier.fillMaxSize().statusBarsPadding())
+            Arch(icon, Modifier.fillMaxSize().statusBarsPadding())
+            Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp)) {
+                SoftButton("تخطَّ الكل", ::finish, background = palette.ground, size = 14.sp)
+            }
         }
     }
     val words = @Composable { modifier: Modifier ->
-        Column(
-            modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(steps.size) { i ->
-                    Box(Modifier.size(50.dp, 6.dp).background(if (i <= step) palette.button else palette.line, CircleShape))
+        Column(modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).widthIn(max = 440.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(0.72f).semantics { contentDescription = "الخطوة ${at + 1} من ${stages.size}" },
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    repeat(stages.size) { i -> Box(Modifier.weight(1f).height(5.dp).background(if (i <= at) palette.button else palette.line, CircleShape)) }
                 }
-            }
-            Column(Modifier.widthIn(max = 440.dp).heightIn(min = 168.dp).padding(top = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Heading(now.title, size = 28.sp, align = TextAlign.Center)
-                Text(message(location.finding, step) ?: now.about, Modifier.padding(top = 6.dp), 16.sp, color = palette.muted, align = TextAlign.Center, lineHeight = 1.75.em)
+                Heading(title, Modifier.padding(top = 18.dp), 26.sp, TextAlign.Center)
+                Text(about, Modifier.padding(top = 4.dp), 16.sp, color = palette.muted, align = TextAlign.Center, lineHeight = 1.7.em)
+                if (need != null && need.how.isNotEmpty()) HowTo(need, returned)
+                if (stage == Need.NOTIFY && returned) Notice("بغير الإشعارات لا يظهر الأذان. تستطيع السماح بها من إعدادات الهاتف.")
             }
             Gap(16.dp)
             MainButton(
                 when {
-                    step == 0 && location.finding == Finding.SEARCHING -> "نبحث عن مدينتك"
-                    step == 0 && location.finding == Finding.SWITCHED_OFF -> "شغّل الموقع"
-                    else -> now.yes
+                    stage == WELCOME -> "ابدأ"
+                    stage == PLACE && location.finding == Finding.SEARCHING -> "نبحث عن مدينتك"
+                    stage == PLACE && location.finding == Finding.SWITCHED_OFF -> "شغّل الموقع"
+                    stage == PLACE -> "استخدم موقعي"
+                    told -> "شغّلته، التالي"
+                    stage == Need.NOTIFY && returned -> "افتح الإعدادات"
+                    else -> need?.yes.orEmpty()
                 },
                 {
-                    when (step) {
-                        0 -> if (location.finding == Finding.SWITCHED_OFF && !com.zadalmuslim.app.data.Locator.switchedOn(context)) {
-                            Phone.openLocation(context)
-                        } else {
-                            location.start()
-                        }
-                        1 -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            asked = true
-                            Phone.openNotifications(context)
-                        }
-                        2 -> {
-                            asked = true
-                            Phone.openExact(context)
-                        }
-                        3 -> {
-                            asked = true
-                            Phone.openFloat(context)
-                        }
+                    when {
+                        stage == WELCOME || told -> next()
+                        stage != PLACE -> open()
+                        location.finding == Finding.SWITCHED_OFF && !Locator.switchedOn(context) -> Phone.openLocation(context)
+                        else -> location.start()
                     }
                 },
                 Modifier.widthIn(max = 440.dp).fillMaxWidth(),
             )
-            Gap(10.dp)
-            SoftButton(now.no, { if (step == 0) choosingCity = true else next() }, Modifier.widthIn(max = 440.dp).fillMaxWidth(), 54.dp, 16.sp)
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                TextLink("سياسة الخصوصية") { readingPrivacy = true }
-                TextLink("تخطَّ الكل", ::finish)
-            }
+            Gap(8.dp)
+            SoftButton(
+                when {
+                    stage == WELCOME -> "سياسة الخصوصية"
+                    stage == PLACE -> "اختر مدينتي بنفسي"
+                    told -> "افتح الصفحة مرة أخرى"
+                    else -> "ليس الآن"
+                },
+                {
+                    when {
+                        stage == WELCOME -> readingPrivacy = true
+                        stage == PLACE -> choosingCity = true
+                        told -> open()
+                        else -> next()
+                    }
+                },
+                Modifier.widthIn(max = 440.dp).fillMaxWidth(), 52.dp, 16.sp,
+            )
         }
     }
     if (isLow()) {
         Row(Modifier.fillMaxSize().background(palette.sky)) {
-            picture(Modifier.weight(0.8f).fillMaxHeight())
+            picture(Modifier.weight(0.7f).fillMaxHeight())
             words(Modifier.weight(1f).fillMaxHeight().background(palette.ground).safeDrawingPadding())
         }
     } else {
         // The words take what they need, and the picture always keeps a part of the screen.
         BoxWithConstraints(Modifier.fillMaxSize().background(palette.sky)) {
-            val most = maxHeight * 0.78f
+            val most = maxHeight * 0.76f
             Column {
                 picture(Modifier.weight(1f).fillMaxWidth())
                 words(
@@ -200,15 +249,36 @@ fun IntroScreen(settings: Settings) {
     }
 }
 
-private fun isGranted(context: android.content.Context, step: Int): Boolean = when (step) {
-    1 -> Phone.canNotify(context)
-    2 -> Phone.canBeExact(context)
-    3 -> Phone.canFloat(context)
-    else -> false
+/** What to press on the page of the phone, in order. After an attempt that did not work, also where the page is. */
+@Composable
+fun HowTo(need: Need, returned: Boolean, failed: Boolean = returned) = Column(
+    Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).background(palette.card).padding(horizontal = 14.dp, vertical = 12.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    need.how.forEachIndexed { i, line ->
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (need.how.size > 1) {
+                Box(Modifier.padding(top = 2.dp).size(24.dp).background(palette.ground, CircleShape), contentAlignment = Alignment.Center) {
+                    Text("${i + 1}", size = 13.sp, weight = FontWeight.SemiBold, color = palette.accent)
+                }
+            }
+            Text(line, Modifier.weight(1f), 15.sp, lineHeight = 1.6.em)
+        }
+    }
+    if (returned) {
+        val nothing = failed && need.granted(LocalContext.current) == false
+        Notice(listOfNotNull("لم يُفعَّل بعد.".takeIf { nothing }, need.place?.let { "إن لم تجده، فمكانه: $it." }).joinToString(" "))
+    }
 }
 
 @Composable
-private fun message(finding: Finding, step: Int): String? = if (step != 0) null else when (finding) {
+private fun Notice(text: String) {
+    if (text.isNotEmpty()) {
+        Text(text, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, 14.sp, FontWeight.Medium, palette.amber, lineHeight = 1.6.em)
+    }
+}
+
+private fun message(finding: Finding): String? = when (finding) {
     Finding.SWITCHED_OFF -> "الموقع مطفأ في هاتفك. شغّله ثم عد إلى هنا، أو اختر مدينتك بنفسك."
     Finding.FAILED -> "لم يعرف هاتفك مكانه الآن. اختر مدينتك بنفسك، وسيتحدّث الموقع لاحقًا وحده."
     Finding.REFUSED -> "لا بأس، اختر مدينتك بنفسك وستكون المواقيت صحيحة لها."

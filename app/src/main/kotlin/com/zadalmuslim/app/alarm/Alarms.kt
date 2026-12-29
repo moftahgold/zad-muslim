@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.content.edit
 import com.zadalmuslim.app.MainActivity
+import com.zadalmuslim.app.data.Phone
 import com.zadalmuslim.app.data.deviceProtected
 import com.zadalmuslim.app.widget.PrayerWidget
 import com.zadalmuslim.app.zad
@@ -114,6 +115,17 @@ object Alarms {
     fun lastAdhan(context: Context): Long = prefs(context).getLong("lastAdhan", 0)
 
     fun rememberAdhan(context: Context, at: Long) = prefs(context).edit { putLong("lastAdhan", at) }
+
+    /**
+     * Whether the phone has taken back something it had granted. Some makers do so by themselves when an app
+     * was not opened for a while. It is told once, and again only after the user has granted it anew.
+     */
+    fun heldAgain(context: Context): Boolean {
+        val free = Phone.isFreeOfBatteryLimits(context) && canBeExact(context)
+        val before = prefs(context).getBoolean("free", false)
+        if (free != before) prefs(context).edit { putBoolean("free", free) }
+        return before && !free
+    }
 
     private fun prefs(context: Context) =
         context.deviceProtected().getSharedPreferences("alarms", Context.MODE_PRIVATE)
