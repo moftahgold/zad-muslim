@@ -56,6 +56,7 @@ class ScreensTest(private val look: String) {
     @Before
     fun load() {
         Adhkar.load(app)
+        TestMushaf.install(app)
         val qualifiers = when (look) {
             "small" -> "ar-rLY-ldrtl-w320dp-h533dp-hdpi"
             "wide" -> "ar-rLY-ldrtl-w800dp-h1180dp-mdpi"
@@ -152,6 +153,21 @@ class ScreensTest(private val look: String) {
     @Test fun tasbih() = shot("tasbih") { TasbihScreen(progress.copy(tasbih = progress.tasbih.copy(count = 12, today = 78))) }
     @Test fun track() = shot("track") { TrackScreen(settings, progress) }
     @Test fun quran() = shot("quran") { QuranScreen(progress.copy(mushaf = progress.mushaf.copy(marks = listOf(293))), 3) }
+    private fun mushaf(name: String, answer: String, waits: Int = 12, tap: String? = null, wanted: Set<Int> = emptySet(), content: @Composable () -> Unit) {
+        TestMushaf.server(answer).use { server ->
+            TestMushaf.empty(app, server.address, wanted)
+            shot(name, waits, tap, content = content)
+        }
+    }
+    @Test fun quranFirst() = mushaf("quranFirst", "slow") { QuranScreen(progress, 1) }
+    @Test fun quranOffline() = mushaf("quranOffline", "off", tap = "صفحة صفحة وأنا أقرأ") { QuranScreen(progress, 50) }
+    @Test fun quranComing() = mushaf("quranComing", "slow", tap = "صفحة صفحة وأنا أقرأ") { QuranScreen(progress.copy(mushaf = progress.mushaf.copy(paper = 3)), 50) }
+    @Test fun quranJuz() = mushaf("quranJuz", "good", tap = "الأجزاء") {
+        Sheet("الفهرس", {}) { MushafIndex(progress.mushaf, rememberMushafState(50), {}) {} }
+    }
+    @Test fun quranJuzComing() = mushaf("quranJuzComing", "half", 30, tap = "الأجزاء|نزّل الكل") {
+        Sheet("الفهرس", {}) { MushafIndex(progress.mushaf, rememberMushafState(50), {}) {} }
+    }
     @Test fun quranLook() = shot("quranLook") {
         Sheet("نسخة المصحف", {}) { MushafLooks(progress.mushaf.copy(style = 1)) {} }
     }
@@ -180,12 +196,12 @@ class ScreensTest(private val look: String) {
     @Test fun quranFound() = shot("quranFound", 40) {
         val state = rememberMushafState(42)
         LaunchedEffect(Unit) { state.goTo(42, 2 to 255) }
-        MushafView(state, false, progress.mushaf.look, {}, Modifier.fillMaxSize())
+        MushafView(state, TestMushaf.whole(app, false), progress.mushaf.look, {}, Modifier.fillMaxSize())
     }
     @Test fun quranFoundFirst() = shot("quranFoundFirst", 40) {
         val state = rememberMushafState(1)
         LaunchedEffect(Unit) { state.goTo(1, 1 to 6) }
-        MushafView(state, false, progress.mushaf.copy(paper = 3).look, {}, Modifier.fillMaxSize())
+        MushafView(state, TestMushaf.whole(app, false), progress.mushaf.copy(paper = 3).look, {}, Modifier.fillMaxSize())
     }
     @Test fun qibla() = shot("qibla") { WithBar(Screen.QIBLA) { QiblaScreen(settings, preview = 80f) } }
     @Test fun qiblaSun() = shot("qiblaSun") { WithBar(Screen.QIBLA) { QiblaScreen(settings) } }

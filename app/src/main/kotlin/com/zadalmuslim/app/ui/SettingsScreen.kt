@@ -44,6 +44,7 @@ import com.zadalmuslim.app.R
 import com.zadalmuslim.app.alarm.Alarms
 import com.zadalmuslim.app.alarm.Sounds
 import com.zadalmuslim.app.data.Backup
+import com.zadalmuslim.app.data.MushafPages
 import com.zadalmuslim.app.data.Night
 import com.zadalmuslim.app.data.Settings
 import com.zadalmuslim.app.data.Words
@@ -264,6 +265,7 @@ private fun WipePart() {
                     // The user has seen the introduction, so only what they entered is gone.
                     context.zad.settings.update { it.copy(introDone = true) }
                     context.zad.recordings.wipe()
+                    for (qalun in listOf(false, true)) MushafPages.get(context, qalun).clear()
                     Alarms.armAll(context)
                     state = 2
                 }, Modifier.weight(1f), background = palette.ground, color = palette.ringEvening)
@@ -302,6 +304,7 @@ fun PrivacyScreen(onBack: (() -> Unit)? = null) {
 private val PRIVACY = listOf(
     "بياناتك على هاتفك" to "موقعك ووردك وأذكارك وعلامات المصحف محفوظة على هاتفك. لا نملك خادمًا نرسلها إليه، ولا حساب ولا إعلانات ولا بيع للبيانات.",
     "الموقع" to "نستخدم موقعك التقريبي أثناء فتح التطبيق فقط، لحساب المواقيت واتجاه القبلة. يمكنك اختيار مدينتك بنفسك بدلًا منه. وفي شاشة المساجد وحدها نطلب موقعك الدقيق لقياس المسافات، ولا نحفظه.",
+    "المصحف" to "تنزل صفحات المصحف من ملفات عامة على GitHub، مباشرة أو عبر شبكة jsDelivr. فتعرف الخدمة عنوان اتصالك والصفحات التي طُلبت، ولا نرسل إليها شيئًا عنك. وما نزل يبقى على هاتفك ولا يُطلب ثانية.",
     "المساجد القريبة" to "قائمة المساجد داخل التطبيق، فالبحث يجري في هاتفك. وحين تفتح الخريطة وأنت متصل، يطلب التطبيق رسم شوارع المنطقة التي تنظر إليها من خدمة OpenFreeMap، فتعرف الخدمة تلك المنطقة وعنوان اتصالك، ولا نرسل إليها موقعك.",
     "المؤذنون" to "حين تفتح صفحة مؤذن ينقلك هاتفك إلى موقعها، وله سياسته. وما تضيفه من تسجيلات يُنسخ إلى التطبيق ويبقى على هاتفك، ولا نرسله إلى أحد.",
     "الإشعارات والمنبهات" to "للأذان والتنبيه الذي يسبقه والأذكار التي تختارها. لا نرسل أي إشعار دعائي.",

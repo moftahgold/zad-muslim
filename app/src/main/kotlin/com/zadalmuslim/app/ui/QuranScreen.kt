@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,8 +65,9 @@ import com.zadalmuslim.app.R
 import com.zadalmuslim.app.data.Cities
 import com.zadalmuslim.app.data.FoundVerse
 import com.zadalmuslim.app.data.Mushaf
-import com.zadalmuslim.app.data.MushafFile
 import com.zadalmuslim.app.data.MushafLook
+import com.zadalmuslim.app.data.MushafPage
+import com.zadalmuslim.app.data.MushafPages
 import com.zadalmuslim.app.data.MushafPainter
 import com.zadalmuslim.app.data.ProgressState
 import com.zadalmuslim.app.data.QuranText
@@ -89,13 +91,15 @@ private fun nameOf(qalun: Boolean) = if (qalun) "رواية قالون" else "ر
 @Composable
 fun QuranScreen(progress: ProgressState, open: Int) {
     val nav = LocalNav.current
-    val store = LocalContext.current.zad.progress
+    val context = LocalContext.current
+    val store = context.zad.progress
     val view = LocalView.current
     val mushaf = progress.mushaf
     val state = rememberMushafState(if (open > 0) open else mushaf.page)
     val look = mushaf.look
+    val pages = remember(mushaf.qalun) { MushafPages.get(context, mushaf.qalun) }
     var bars by rememberSaveable { mutableStateOf(true) }
-    var sheet by rememberSaveable { mutableStateOf("") }
+    var sheet by rememberSaveable { mutableStateOf(if (MushafPages.wasAsked(context) || pages.shelf.value.isWhole) "" else "keep") }
     fun change(edit: (Mushaf) -> Mushaf) = store.update { it.copy(mushaf = edit(it.mushaf)) }
 
     LaunchedEffect(state.page) {
@@ -103,6 +107,8 @@ fun QuranScreen(progress: ProgressState, open: Int) {
         delay(READ_AFTER)
         store.readPage(state.page)
     }
+    // What was to be fetched ahead goes on whenever there is a connection.
+    LaunchedEffect(pages) { MushafPages.connections(context).collect { pages.goOn() } }
     // The screen stays on while the mushaf is open.
     DisposableEffect(view) {
         view.keepScreenOn = true
@@ -133,7 +139,8 @@ fun QuranScreen(progress: ProgressState, open: Int) {
                     Modifier.weight(1f).fillMaxWidth().background(Color(look.ground))
                         .then(if (bars) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()),
                 ) {
-                    MushafView(state, mushaf.qalun, look, { if (state.lit != null) state.lit = null else bars = !bars }, Modifier.fillMaxSize())
+                    MushafView(state, pages, look, { if (state.lit != null) state.lit = null else bars = !bars }, Modifier.fillMaxSize())
+                    PageOnItsWay(state, look, Modifier.align(Alignment.Center))
                     if (state.page in mushaf.marks) {
                         Icon(
                             R.drawable.ic_bookmark_full, 30.dp, if (look.isDark) Color(0xFFE3C383) else Color(0xFF785A19), "صفحة عليها علامة",
@@ -153,6 +160,7 @@ fun QuranScreen(progress: ProgressState, open: Int) {
         when (sheet) {
             "index" -> Sheet("الفهرس", { sheet = "" }) { close -> MushafIndex(mushaf, state, ::change, close = close) }
             "look" -> Sheet("نسخة المصحف", { sheet = "" }) { MushafLooks(mushaf, ::change) }
+            "keep" -> Sheet("كيف تريد المصحف؟", { sheet = ""; MushafPages.setAsked(context) }, tall = false) { close -> HowToKeep(pages, close) }
         }
     }
 }
@@ -225,6 +233,7 @@ internal fun ColumnScope.MushafIndex(
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var term by rememberSaveable { mutableStateOf(start) }
+    val context = LocalContext.current
     fun go(page: Int, verse: Pair<Int, Int>? = null) {
         state.goTo(page, verse)
         close()
@@ -235,7 +244,6 @@ internal fun ColumnScope.MushafIndex(
             SearchField(term, { term = it }, "سورة أو آية أو رقم صفحة", Modifier.padding(top = 12.dp))
             val wanted = Cities.plain(term).map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("").removePrefix("سوره ").trim()
             val number = wanted.toIntOrNull()
-            val context = LocalContext.current
             // Null while the search is still going on.
             val verses by produceState<List<FoundVerse>?>(null, term, mushaf.qalun) {
                 value = null
@@ -269,17 +277,23 @@ internal fun ColumnScope.MushafIndex(
                 }
             }
         }
-        1 -> LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp)) {
-            items(30) { i ->
-                val page = Surahs.juzPage[i]
-                IndexRow("${i + 1}", "الجزء ${i + 1}", "يبدأ في ${surahOf(page)}", "$page", { go(page) })
+        1 -> {
+            val pages = remember(mushaf.qalun) { MushafPages.get(context, mushaf.qalun) }
+            val shelf by pages.shelf.collectAsState()
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp)) {
+                item { WholeMushaf(pages, Modifier.padding(bottom = 6.dp)) }
+                items(30) { i ->
+                    val page = Surahs.juzPage[i]
+                    IndexRow("${i + 1}", "الجزء ${i + 1}", "يبدأ في ${surahOf(page)}", "$page", { go(page) }) { KeepJuz(pages, shelf, i + 1) }
+                }
             }
         }
         else -> LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp)) {
             val marks = mushaf.marks.asReversed()
             items(marks.size, key = { marks[it] }) { i ->
                 IndexRow(null, surahOf(marks[i]), if (i == 0) "آخر علامة وضعتها" else "علامة محفوظة", "${marks[i]}", { go(marks[i]) }) {
-                    change { it.copy(marks = it.marks - marks[i]) }
+                    val remove = { change { it.copy(marks = it.marks - marks[i]) } }
+                    RoundButton(R.drawable.ic_trash, "احذف علامة صفحة ${marks[i]}", remove, background = Color.Transparent, color = palette.muted, iconSize = 20.dp)
                 }
             }
             if (marks.isEmpty()) item { Nothing("لا علامات بعد. افتح أي صفحة واضغط «علّم الصفحة».") }
@@ -328,7 +342,7 @@ private fun VerseRow(found: FoundVerse, qalun: Boolean, onOpen: () -> Unit) = Co
 private fun Nothing(text: String) = Text(text, Modifier.fillMaxWidth().padding(top = 24.dp), color = palette.muted, align = TextAlign.Center)
 
 @Composable
-private fun IndexRow(number: String?, name: String, about: String, page: String, onOpen: () -> Unit, onDelete: (() -> Unit)? = null) = Column {
+private fun IndexRow(number: String?, name: String, about: String, page: String, onOpen: () -> Unit, end: @Composable () -> Unit = {}) = Column {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).heightIn(min = 66.dp).pressable(onClick = onOpen).padding(horizontal = 4.dp),
@@ -346,7 +360,7 @@ private fun IndexRow(number: String?, name: String, about: String, page: String,
             }
             Text(page, color = palette.muted)
         }
-        if (onDelete != null) RoundButton(R.drawable.ic_trash, "احذف علامة صفحة $page", onDelete, background = Color.Transparent, color = palette.muted, iconSize = 20.dp)
+        end()
     }
     Line()
 }
@@ -359,6 +373,8 @@ internal fun ColumnScope.MushafLooks(mushaf: Mushaf, change: ((Mushaf) -> Mushaf
         listOf("حفص عن عاصم", "قالون عن نافع"), if (mushaf.qalun) 1 else 0, { i -> change { it.copy(qalun = i == 1) } },
         background = palette.card, thumb = palette.thumb, onThumb = palette.accent,
     )
+    val context = LocalContext.current
+    WholeMushaf(remember(mushaf.qalun) { MushafPages.get(context, mushaf.qalun) })
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for ((style, name, about) in listOfNotNull(
             Triple(MushafLook.PLAIN, "مصحف المدينة", "حبر واضح بلا ألوان"),
@@ -398,7 +414,7 @@ internal fun ColumnScope.MushafLooks(mushaf: Mushaf, change: ((Mushaf) -> Mushaf
     }
     if (mushaf.qalun) Text("أرقام الآيات هنا على عدّ مصحف قالون، وتختلف قليلًا عن حفص. وألوان التجويد في رواية حفص وحدها.", size = 14.sp, color = palette.muted)
     Text(
-        "الصفحات برسم مجمع الملك فهد لطباعة المصحف الشريف، محفوظة في التطبيق كاملة وتعمل بلا إنترنت.",
+        "الصفحات برسم مجمع الملك فهد لطباعة المصحف الشريف.",
         size = 13.sp, color = palette.muted,
     )
 }
@@ -423,8 +439,10 @@ private fun Sample(qalun: Boolean, look: MushafLook) {
     val context = LocalContext.current
     val picture by produceState<ImageBitmap?>(null, qalun, look) {
         value = withContext(Dispatchers.Default) {
-            val scale = 1000 / MushafFile.WIDTH
-            MushafPainter.draw(MushafFile.open(context, qalun).page(3, look.style == MushafLook.TAJWEED), look, 1000, (76 * scale).roundToInt(), scale, 0f, 36f).asImageBitmap()
+            val scale = 1000 / MushafPage.WIDTH
+            // The third page is one of those that come with the app.
+            MushafPages.get(context, qalun).page(3, look.style == MushafLook.TAJWEED)
+                ?.let { MushafPainter.draw(it, look, 1000, (76 * scale).roundToInt(), scale, 0f, 36f).asImageBitmap() }
         }
     }
     Box(Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(10.dp)).background(Color(look.ground))) {

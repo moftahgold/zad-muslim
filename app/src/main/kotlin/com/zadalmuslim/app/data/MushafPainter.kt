@@ -48,9 +48,9 @@ object MushafPainter {
         if (page.number <= 2) {
             // The two opening pages hold few and small lines, so they are drawn larger inside a frame.
             frame(canvas)
-            canvas.scale(OPENING, OPENING, MushafFile.WIDTH / 2, OPENING_MIDDLE)
+            canvas.scale(OPENING, OPENING, MushafPage.WIDTH / 2, OPENING_MIDDLE)
             canvas.translate(0f, OPENING_MIDDLE - if (page.number == 1) 270f else 268f)
-            seen.set(0f, 0f, MushafFile.WIDTH, MushafFile.HEIGHT)
+            seen.set(0f, 0f, MushafPage.WIDTH, MushafPage.HEIGHT)
         }
         when (look.style) {
             MushafLook.AYAHS -> shadeAyahs(canvas, page)
@@ -75,7 +75,7 @@ object MushafPainter {
     fun placed(page: Int, box: AyahBox): AyahBox {
         if (page > 2) return box
         val middle = if (page == 1) 270f else 268f
-        fun x(at: Float) = MushafFile.WIDTH / 2 + (at - MushafFile.WIDTH / 2) * OPENING
+        fun x(at: Float) = MushafPage.WIDTH / 2 + (at - MushafPage.WIDTH / 2) * OPENING
         fun y(at: Float) = OPENING_MIDDLE + (at - middle) * OPENING
         return AyahBox(x(box.left), y(box.top), x(box.right), y(box.bottom))
     }
@@ -89,16 +89,16 @@ object MushafPainter {
         paint.style = Paint.Style.STROKE
         for ((inset, width) in listOf(10f to 1.6f, 14f to 0.7f, 26f to 0.7f)) {
             paint.strokeWidth = width
-            canvas.drawRoundRect(inset, inset, MushafFile.WIDTH - inset, MushafFile.HEIGHT - inset, 6f, 6f, paint)
+            canvas.drawRoundRect(inset, inset, MushafPage.WIDTH - inset, MushafPage.HEIGHT - inset, 6f, 6f, paint)
         }
         paint.style = Paint.Style.FILL
         val across = 13
         val down = 21
-        for (i in 0..across) for (y in floatArrayOf(20f, MushafFile.HEIGHT - 20f)) {
-            canvas.drawPath(star(20f + i * (MushafFile.WIDTH - 40f) / across, y, 4f), paint)
+        for (i in 0..across) for (y in floatArrayOf(20f, MushafPage.HEIGHT - 20f)) {
+            canvas.drawPath(star(20f + i * (MushafPage.WIDTH - 40f) / across, y, 4f), paint)
         }
-        for (i in 1 until down) for (x in floatArrayOf(20f, MushafFile.WIDTH - 20f)) {
-            canvas.drawPath(star(x, 20f + i * (MushafFile.HEIGHT - 40f) / down, 4f), paint)
+        for (i in 1 until down) for (x in floatArrayOf(20f, MushafPage.WIDTH - 20f)) {
+            canvas.drawPath(star(x, 20f + i * (MushafPage.HEIGHT - 40f) / down, 4f), paint)
         }
     }
 
@@ -123,9 +123,9 @@ object MushafPainter {
             row.minOf { it.top } to row.maxOf { it.bottom }
         }
         // On the opening pages the shade ends at the frame.
-        val side = if (page.number <= 2) MushafFile.WIDTH / 2 - (MushafFile.WIDTH / 2 - 29f) / OPENING else 4f
+        val side = if (page.number <= 2) MushafPage.WIDTH / 2 - (MushafPage.WIDTH / 2 - 29f) / OPENING else 4f
         rows.forEachIndexed { i, (top, bottom) ->
-            if (i % 2 == 0) canvas.drawRoundRect(side, top, MushafFile.WIDTH - side, bottom, 5f, 5f, paint)
+            if (i % 2 == 0) canvas.drawRoundRect(side, top, MushafPage.WIDTH - side, bottom, 5f, 5f, paint)
         }
     }
 
@@ -133,7 +133,7 @@ object MushafPainter {
     private fun banner(canvas: Canvas, name: RectF, side: Float) {
         val middle = name.centerY()
         val half = maxOf(15f, name.height() / 2 + 3.5f)
-        val box = RectF(side, middle - half, MushafFile.WIDTH - side, middle + half)
+        val box = RectF(side, middle - half, MushafPage.WIDTH - side, middle + half)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = 0xFF113D3E.toInt()
         canvas.drawRoundRect(box, 7f, 7f, paint)
@@ -161,5 +161,5 @@ object MushafPainter {
     }
 
     private const val OPENING = 1.34f
-    private const val OPENING_MIDDLE = MushafFile.HEIGHT / 2
+    private const val OPENING_MIDDLE = MushafPage.HEIGHT / 2
 }

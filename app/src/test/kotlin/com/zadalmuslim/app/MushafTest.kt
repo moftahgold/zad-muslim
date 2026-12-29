@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.test.core.app.ApplicationProvider
-import com.zadalmuslim.app.data.MushafFile
 import com.zadalmuslim.app.data.MushafLook
 import com.zadalmuslim.app.data.MushafPainter
 import com.zadalmuslim.app.data.QuranText
@@ -29,12 +28,12 @@ class MushafTest {
     @Test
     fun everyVerseOfBothRiwayahsIsThereOnceAndInOrder() {
         for (qalun in listOf(false, true)) {
-            val file = MushafFile.open(app, qalun)
-            assertEquals(604, file.pages)
+            val file = TestMushaf.whole(app, qalun)
+            assertTrue(file.shelf.value.isWhole)
             val seen = ArrayList<Pair<Int, Int>>()
             val titles = ArrayList<Int>()
             for (n in 1..604) {
-                val page = file.page(n)
+                val page = file.page(n)!!
                 titles += page.titles.map { it.surah }
                 // A verse can go on from one page to the next.
                 for (a in page.ayahs) if (seen.lastOrNull() != a.surah to a.ayah) seen += a.surah to a.ayah
@@ -55,9 +54,9 @@ class MushafTest {
     @Test
     fun theTextFindsEveryVerseOnItsPage() {
         for (qalun in listOf(false, true)) {
-            val file = MushafFile.open(app, qalun)
+            val file = TestMushaf.whole(app, qalun)
             val first = HashMap<Pair<Int, Int>, Int>()
-            for (n in 1..604) for (a in file.page(n).ayahs) first.getOrPut(a.surah to a.ayah) { n }
+            for (n in 1..604) for (a in file.page(n)!!.ayahs) first.getOrPut(a.surah to a.ayah) { n }
             val text = QuranText.open(app, qalun)
             assertEquals(first.size, text.verses.size)
             val off = text.verses.filter { first[it.surah to it.ayah] != it.page }
@@ -80,11 +79,11 @@ class MushafTest {
     /** The coloured pages hold the same letters as the plain ones: only the colours and the cuts differ. */
     @Test
     fun theColoursOfTajweedAddAndLoseNoInk() {
-        val file = MushafFile.open(app, false)
+        val file = TestMushaf.whole(app, false)
         val found = IntArray(Tajweed.rules.size)
         for (n in 1..604) {
-            val plain = file.page(n)
-            val page = file.page(n, tajweed = true)
+            val plain = file.page(n)!!
+            val page = file.page(n, tajweed = true)!!
             assertTrue("page $n", plain.rules.isEmpty() && page.rules.isNotEmpty())
             assertEquals(plain.names.size, page.names.size)
             for ((rule, _) in page.rules) found[rule]++
@@ -109,7 +108,7 @@ class MushafTest {
             for (n in pages) {
                 val style = System.getProperty("style")?.toInt() ?: if (n % 3 == 0) MushafLook.AYAHS else if (n % 3 == 1) MushafLook.PLAIN else MushafLook.LINES
                 val start = System.nanoTime()
-                val page = MushafFile.open(app, qalun).page(n, !qalun && style == MushafLook.TAJWEED)
+                val page = TestMushaf.whole(app, qalun).page(n, !qalun && style == MushafLook.TAJWEED)!!
                 val read = System.nanoTime()
                 val picture = MushafPainter.draw(page, MushafLook(style, n % 4), 1080, 1722, 1080 / 345f)
                 println("page $n read ${(read - start) / 1_000_000} ms, drawn ${(System.nanoTime() - read) / 1_000_000} ms")

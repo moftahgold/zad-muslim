@@ -14,9 +14,12 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,11 +51,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 import com.zadalmuslim.app.data.AyahBox
-import com.zadalmuslim.app.data.MushafFile
 import com.zadalmuslim.app.data.MushafLook
+import com.zadalmuslim.app.data.MushafPage
+import com.zadalmuslim.app.data.MushafPages
 import com.zadalmuslim.app.data.MushafPainter
 import com.zadalmuslim.app.data.PageAyah
+import com.zadalmuslim.app.data.Shelf
 import com.zadalmuslim.app.data.Surahs
+import com.zadalmuslim.app.data.Trouble
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -89,6 +95,13 @@ class MushafState(private val scope: CoroutineScope, start: Int) {
 
     /** The verse that a search led to, as its surah and number. It stays lit until the page is touched. */
     var lit by mutableStateOf<Pair<Int, Int>?>(null)
+
+    /** Why the page cannot be shown now. */
+    var trouble by mutableStateOf<Trouble?>(null)
+
+    /** Whether the page has been drawn. */
+    var isShown by mutableStateOf(false)
+    private var attempt by mutableIntStateOf(0)
     private var job: Job? = null
 
     /** What a turn that is under way ends with, so that a new touch can bring it to its end at once. */
@@ -97,13 +110,13 @@ class MushafState(private val scope: CoroutineScope, start: Int) {
     val base: Float
         get() {
             if (view == Size.Zero) return 1f
-            val across = view.width / MushafFile.WIDTH
-            val down = view.height / MushafFile.HEIGHT
+            val across = view.width / MushafPage.WIDTH
+            val down = view.height / MushafPage.HEIGHT
             // On its side, a phone shows the page by its width and scrolls, as whole it could not be read.
             return if (across > down * 1.25f) minOf(across, down * 2.4f) else minOf(across, down)
         }
     val scale: Float get() = base * zoom
-    private val size: Size get() = Size(MushafFile.WIDTH * scale, MushafFile.HEIGHT * scale)
+    private val size: Size get() = Size(MushafPage.WIDTH * scale, MushafPage.HEIGHT * scale)
 
     /** The corner of the page on the screen. */
     val corner: Offset get() = Offset((view.width - size.width) / 2 + pan.x, (view.height - size.height) / 2 + pan.y)
@@ -231,6 +244,17 @@ class MushafState(private val scope: CoroutineScope, start: Int) {
         }
     }
 
+    /** Asks once more for a page that could not be fetched. */
+    fun tryAgain() {
+        trouble = null
+        attempt++
+    }
+
+    /** What the pages on the screen depend on, apart from their look and size. */
+    internal fun asked(shelf: Shelf) = Asked(page, lit, shelf.has(page), attempt)
+
+    internal data class Asked(val page: Int, val lit: Pair<Int, Int>?, val isThere: Boolean, val attempt: Int)
+
     fun begin() {
         if (pan == Offset.Zero) pan = room().let { Offset(-it.x, it.y) }
     }
@@ -246,40 +270,48 @@ fun rememberMushafState(start: Int): MushafState {
     return remember { MushafState(scope, start) }
 }
 
-/** The page under the finger, with its neighbours ready at its sides. */
+/** The page under the finger, with its neighbours ready at its sides. Pages that are not on the phone yet are fetched. */
 @Composable
-fun MushafView(state: MushafState, qalun: Boolean, look: MushafLook, onTap: () -> Unit, modifier: Modifier = Modifier) {
+fun MushafView(state: MushafState, pages: MushafPages, look: MushafLook, onTap: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val file = remember(qalun) { MushafFile.open(context, qalun) }
-    val pictures = remember(file, look) { mutableStateMapOf<Int, Whole>() }
+    val shelf by pages.shelf.collectAsState()
+    val pictures = remember(pages, look) { mutableStateMapOf<Int, Whole>() }
     // The part of a zoomed page that is on the screen, drawn again at full sharpness.
-    var sharp by remember(file, look) { mutableStateOf<Sharp?>(null) }
+    var sharp by remember(pages, look) { mutableStateOf<Sharp?>(null) }
     val tap by rememberUpdatedState(onTap)
 
-    LaunchedEffect(file, look, state.view) {
+    LaunchedEffect(pages, look, state.view) {
         if (state.view == Size.Zero) return@LaunchedEffect
         state.begin()
-        snapshotFlow { state.page to state.lit }.collectLatest { (page, lit) ->
-            val near = listOf(page, page + 1, page - 1, page + 2).filter { it in 1..Surahs.PAGES }
+        snapshotFlow { state.asked(shelf) }.collectLatest { asked ->
+            val near = listOf(asked.page, asked.page + 1, asked.page - 1, asked.page + 2).filter { it in 1..Surahs.PAGES }
             pictures.keys.filter { it !in near }.forEach { pictures.remove(it) }
-            for (number in near) {
+            state.trouble = null
+            // After the page itself come those that need no connection.
+            for (number in near.sortedBy { if (it == asked.page) 0 else if (pages.shelf.value.has(it)) 1 else 2 }) {
                 val scale = state.base
                 // Until the right size is there, the old one is stretched.
                 val old = pictures[number]
-                if (old?.scale != scale || old.lit != lit) pictures[number] = withContext(Dispatchers.Default) { whole(file, number, look, scale, lit) }
+                if (old?.scale == scale && old.lit == asked.lit) continue
+                val trouble = pages.bring(number)
+                if (number == asked.page) state.trouble = trouble
+                if (trouble == null) withContext(Dispatchers.Default) { whole(pages, number, look, scale, asked.lit) }?.let { pictures[number] = it }
             }
         }
     }
-    LaunchedEffect(file, look, state.view) {
+    // A page that could not be fetched comes by itself as soon as there is a connection.
+    LaunchedEffect(state) { MushafPages.connections(context).collect { if (state.trouble != null) state.tryAgain() } }
+    LaunchedEffect(pages, look, state.view) {
         snapshotFlow { Triple(state.page, state.scale, state.pan) to Pair(state.moving || state.turn != 0f, state.lit) }.collectLatest { (at, now) ->
             val (page, scale, _) = at
             val (moving, lit) = now
             if (sharp?.page != page) sharp = null
-            if (moving || state.view == Size.Zero || scale <= state.base * 1.02f && scale * MushafFile.WIDTH <= LARGEST) return@collectLatest
+            if (moving || state.view == Size.Zero || scale <= state.base * 1.02f && scale * MushafPage.WIDTH <= LARGEST) return@collectLatest
             kotlinx.coroutines.delay(90)
-            sharp = withContext(Dispatchers.Default) { part(file, page, look, state, scale, lit) }
+            sharp = withContext(Dispatchers.Default) { part(pages, page, look, state, scale, lit) }
         }
     }
+    SideEffect { state.isShown = pictures[state.page] != null }
 
     LaunchedEffect(state.lit, state.page, pictures[state.page]) {
         val verse = pictures[state.page]?.verse(state.lit).orEmpty()
@@ -312,7 +344,7 @@ fun MushafView(state: MushafState, qalun: Boolean, look: MushafLook, onTap: () -
             val length = if (state.turnsAcross) size.width else size.height
             val beside = shift - (if (state.turnsAcross) Offset(length, 0f) else Offset(0f, length)) * (if (offset > 0) 1f else -1f)
             drawRect(Color(look.ground), beside, size)
-            val whole = Size(MushafFile.WIDTH, MushafFile.HEIGHT) * state.scale
+            val whole = Size(MushafPage.WIDTH, MushafPage.HEIGHT) * state.scale
             val top = if (whole.height > size.height) 0f else (size.height - whole.height) / 2
             val left = if (whole.width > size.width) size.width - whole.width else (size.width - whole.width) / 2
             page(pictures[state.page + next]?.picture, beside + Offset(left, top), state.scale)
@@ -333,7 +365,7 @@ private class Whole(val picture: ImageBitmap, val scale: Float, val lit: Pair<In
 
 private class Sharp(val page: Int, val picture: ImageBitmap, val scale: Float, val left: Float, val top: Float)
 
-private fun DrawScope.page(picture: ImageBitmap?, at: Offset, scale: Float, width: Float = MushafFile.WIDTH, height: Float = MushafFile.HEIGHT) {
+private fun DrawScope.page(picture: ImageBitmap?, at: Offset, scale: Float, width: Float = MushafPage.WIDTH, height: Float = MushafPage.HEIGHT) {
     if (picture == null) return
     drawImage(
         picture, dstOffset = IntOffset(at.x.roundToInt(), at.y.roundToInt()),
@@ -341,21 +373,22 @@ private fun DrawScope.page(picture: ImageBitmap?, at: Offset, scale: Float, widt
     )
 }
 
-private fun whole(file: MushafFile, number: Int, look: MushafLook, scale: Float, lit: Pair<Int, Int>?): Whole {
-    val used = minOf(scale, LARGEST / MushafFile.WIDTH)
-    val width = (MushafFile.WIDTH * used).roundToInt().coerceAtLeast(1)
-    val height = (MushafFile.HEIGHT * used).roundToInt().coerceAtLeast(1)
-    val page = file.page(number, look.style == MushafLook.TAJWEED)
+private fun whole(pages: MushafPages, number: Int, look: MushafLook, scale: Float, lit: Pair<Int, Int>?): Whole? {
+    val page = pages.page(number, look.style == MushafLook.TAJWEED) ?: return null
+    val used = minOf(scale, LARGEST / MushafPage.WIDTH)
+    val width = (MushafPage.WIDTH * used).roundToInt().coerceAtLeast(1)
+    val height = (MushafPage.HEIGHT * used).roundToInt().coerceAtLeast(1)
     return Whole(MushafPainter.draw(page, look, width, height, used, lit = lit).ready(), scale, lit, number, page.ayahs)
 }
 
-private fun part(file: MushafFile, number: Int, look: MushafLook, state: MushafState, scale: Float, lit: Pair<Int, Int>?): Sharp {
+private fun part(pages: MushafPages, number: Int, look: MushafLook, state: MushafState, scale: Float, lit: Pair<Int, Int>?): Sharp? {
+    val page = pages.page(number, look.style == MushafLook.TAJWEED) ?: return null
     val corner = state.corner
     val left = (-corner.x / scale).coerceAtLeast(0f)
     val top = (-corner.y / scale).coerceAtLeast(0f)
-    val width = minOf(state.view.width, (MushafFile.WIDTH - left) * scale).roundToInt().coerceAtLeast(1)
-    val height = minOf(state.view.height, (MushafFile.HEIGHT - top) * scale).roundToInt().coerceAtLeast(1)
-    return Sharp(number, MushafPainter.draw(file.page(number, look.style == MushafLook.TAJWEED), look, width, height, scale, left, top, lit).ready(), scale, left, top)
+    val width = minOf(state.view.width, (MushafPage.WIDTH - left) * scale).roundToInt().coerceAtLeast(1)
+    val height = minOf(state.view.height, (MushafPage.HEIGHT - top) * scale).roundToInt().coerceAtLeast(1)
+    return Sharp(number, MushafPainter.draw(page, look, width, height, scale, left, top, lit).ready(), scale, left, top)
 }
 
 /** Sent to the screen's own memory ahead of time, so that turning does not wait for it. */
