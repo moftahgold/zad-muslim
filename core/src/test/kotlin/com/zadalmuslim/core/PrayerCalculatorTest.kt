@@ -25,6 +25,22 @@ class PrayerCalculatorTest {
         assertEquals("6:05 7:39 12:42 15:25 17:43 19:08", clock(times, tripoli))
     }
 
+    /** The times that the Turkish Presidency of Religious Affairs prints for Istanbul (Sariyer). */
+    @Test
+    fun `istanbul agrees with the official calendar`() {
+        val printed = mapOf(
+            CivilDate(2026, 12, 29) to "6:49 8:21 13:11 15:30 17:50 19:17",
+            CivilDate(2027, 1, 3) to "6:50 8:22 13:13 15:33 17:54 19:21",
+        )
+        for ((date, official) in printed) {
+            val ours = clock(PrayerCalculator.timesFor(date, Place(41.1669, 29.0572), CalculationSettings(Method.TURKEY)), TimeZone.getTimeZone("Europe/Istanbul"))
+            println("$date ours $ours, printed $official")
+            fun minutes(row: String) = row.split(' ').map { it.split(':').let { (h, m) -> h.toInt() * 60 + m.toInt() } }
+            val off = minutes(ours).zip(minutes(official)) { a, b -> abs(a - b) }
+            assertTrue("$date ours $ours, printed $official", off.all { it <= 2 })
+        }
+    }
+
     /** An independent, widely used library is the referee: every method, many places, a whole year. */
     @Test
     fun `agrees with the adhan library within one minute`() {

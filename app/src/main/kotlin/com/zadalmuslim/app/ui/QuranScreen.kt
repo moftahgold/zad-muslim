@@ -232,7 +232,7 @@ internal fun ColumnScope.MushafIndex(
     Switcher(listOf("السور", "الأجزاء", "علاماتي"), tab, { tab = it }, background = palette.card, thumb = palette.thumb, onThumb = palette.accent)
     when (tab) {
         0 -> {
-            SearchField(term, { term = it }, "سورة، أو كلمات من آية، أو رقم صفحة", Modifier.padding(top = 12.dp))
+            SearchField(term, { term = it }, "سورة أو آية أو رقم صفحة", Modifier.padding(top = 12.dp))
             val wanted = Cities.plain(term).map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("").removePrefix("سوره ").trim()
             val number = wanted.toIntOrNull()
             val context = LocalContext.current

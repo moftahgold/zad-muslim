@@ -237,7 +237,8 @@ fun IntroScreen(settings: Settings, again: Boolean = false) {
     } else {
         // The words take what they need, and the picture always keeps a part of the screen.
         BoxWithConstraints(Modifier.fillMaxSize().background(palette.sky)) {
-            val most = maxHeight * 0.76f
+            // On a short phone what to press matters more than the picture.
+            val most = maxHeight * if (maxHeight < 620.dp) 0.88f else 0.76f
             Column {
                 picture(Modifier.weight(1f).fillMaxWidth())
                 words(
@@ -313,7 +314,7 @@ private fun Arch(icon: Int, modifier: Modifier) = Box(modifier, contentAlignment
     Box(Modifier.fillMaxSize().padding(top = 24.dp), contentAlignment = Alignment.Center) {
         BoxWithConstraints(contentAlignment = Alignment.Center) {
             val size = minOf(132.dp, maxHeight * 0.6f)
-            Box(Modifier.size(size).background(palette.ground, CircleShape), contentAlignment = Alignment.Center) { Icon(icon, size * 0.485f) }
+            if (size >= 36.dp) Box(Modifier.size(size).background(palette.ground, CircleShape), contentAlignment = Alignment.Center) { Icon(icon, size * 0.485f) }
         }
     }
 }
