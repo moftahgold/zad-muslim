@@ -1,10 +1,20 @@
-"""Builds app/src/main/assets/cities.tsv from GeoNames (CC BY 4.0), as packed by geonamescache.
+"""Builds app/src/main/assets/cities.txt from GeoNames (CC BY 4.0), as packed by geonamescache.
 
-usage: python3 -I tools/make_cities.py <folder that holds geonamescache/data> <out.tsv>
+usage: python3 -I tools/make_cities.py <folder that holds geonamescache/data> <out.txt>
+
+Alike things stand together in the file, which makes the app 270 KB smaller. The first line is the number of
+regions. A region is a country with one time zone, and has a line of its own, with its largest city:
+
+    country <tab> time zone <tab> number of cities <tab> Arabic name <tab> name <tab> latitude <tab> longitude <tab> people
+
+Then come the cities of all the regions, from south to north in each, one column after the other: the Arabic names
+(empty where GeoNames has none), the names, and then the latitudes, longitudes and people, each of these three as
+the step from the city before it. Places are in ten thousandths of a degree.
 """
 import json
 import re
 import sys
+from itertools import groupby
 
 ARAB = set('LY EG TN DZ MA MR SD SS TD NE SA YE OM AE QA BH KW IQ JO PS LB SY SO DJ KM'.split())
 LETTERS = re.compile(r'^[\u0621-\u063A\u0641-\u064A \-]+$')
@@ -60,6 +70,8 @@ EXTRA = {
     'Al Hufūf': 'الهفوف', 'Al Mubarraz': 'المبرز', 'Najaf': 'النجف', 'Al Mawşil al Jadīdah': 'الموصل الجديدة',
 }
 
+LATITUDE, PEOPLE = 2, 4
+
 
 def odd(name):
     """Higher is less like standard Arabic spelling. GeoNames mixes in Uyghur, Egyptian dotless ya and typos."""
@@ -86,6 +98,19 @@ def arabic(city):
     return min(names, key=lambda n: (odd(n) + 2 * ('ال' + n in known), -sum(n.count(c) for c in 'أإآ'), len(n)), default='')
 
 
+def lines(rows):
+    """The lines of the file. A row is a region and a city, and the rows are in the order of the file."""
+    regions = [(region, [city for _, city in group]) for region, group in groupby(rows, key=lambda row: row[0])]
+    yield str(len(regions))
+    for region, cities in regions:
+        yield '\t'.join(map(str, [*region, len(cities), *max(cities, key=lambda city: city[PEOPLE])]))
+    names, latin, *numbers = zip(*(city for _, city in rows))
+    yield from names
+    yield from latin
+    for column in numbers:
+        yield from (str(value - before) for before, value in zip((0, *column), column))
+
+
 def main(folder, out):
     data = json.load(open(f'{folder}/geonamescache/data/cities1000.json'))
     cities = [
@@ -93,22 +118,20 @@ def main(folder, out):
         if c['population'] >= 15000 or (c['countrycode'] in ARAB and c['population'] >= 1000)
     ]
     cities.sort(key=lambda c: -c['population'])
-    zones = sorted({c['timezone'] for c in cities})
-    index = {z: i for i, z in enumerate(zones)}
     seen = set()
+    rows = []
+    for c in cities:
+        name = arabic(c)
+        key = (c['countrycode'], name or c['name'], round(c['latitude'], 1), round(c['longitude'], 1))
+        if key in seen:
+            continue
+        seen.add(key)
+        place = round(c['latitude'] * 1e4), round(c['longitude'] * 1e4)
+        rows.append(((c['countrycode'], c['timezone']), (name, c['name'], *place, c['population'])))
+    rows.sort(key=lambda row: (row[0], row[1][LATITUDE]))
     with open(out, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('\t'.join(zones) + '\n')
-        for c in cities:
-            name = arabic(c)
-            key = (c['countrycode'], name or c['name'], round(c['latitude'], 1), round(c['longitude'], 1))
-            if key in seen:
-                continue
-            seen.add(key)
-            f.write('\t'.join([
-                name, c['name'], c['countrycode'], str(round(c['latitude'] * 1e4)), str(round(c['longitude'] * 1e4)),
-                str(index[c['timezone']]), str(c['population']),
-            ]) + '\n')
-    print(len(seen), 'cities', len(zones), 'zones')
+        f.writelines(line + '\n' for line in lines(rows))
+    print(len(rows), 'cities')
 
 
 main(*sys.argv[1:])

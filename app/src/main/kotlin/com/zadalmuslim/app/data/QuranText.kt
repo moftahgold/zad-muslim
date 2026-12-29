@@ -3,7 +3,18 @@ package com.zadalmuslim.app.data
 import android.content.Context
 
 /** A verse in the script of the mushaf. [page] is where it begins. */
-class QuranVerse(val surah: Int, val ayah: Int, val page: Int, val text: String)
+class QuranVerse(val surah: Int, val ayah: Int, val page: Int, private val letters: String, private val words: List<String>) {
+    /** Put together only when it is asked for, as few of the verses are ever shown. */
+    val text: String get() = spell(letters, words)
+}
+
+/** The words that [letters] stand for. The first word is U+0100, as in tools/make_text.py. */
+private fun spell(letters: String, words: List<String>) = buildString(letters.length * 8) {
+    for (letter in letters) {
+        if (isNotEmpty()) append(' ')
+        append(words[letter - '\u0100'])
+    }
+}
 
 /** A verse that holds the wanted words, which are those in [words], counted from zero. None are, if it was asked for by number. */
 class FoundVerse(val verse: QuranVerse, val words: IntRange) {
@@ -23,15 +34,29 @@ class FoundVerse(val verse: QuranVerse, val words: IntRange) {
 
 /**
  * The words of one riwayah, to search in. tools/make_text.py makes the file from the text that the King Fahd
- * Complex publishes: every verse in the script of the mushaf, and once more in the spelling people type.
+ * Complex publishes, and tells how it is laid out: every word once, in the script of the mushaf and in the
+ * spelling people type, and then the verses with one letter for each word.
  */
-class QuranText private constructor(lines: Sequence<String>) {
+class QuranText private constructor(lines: Iterator<String>) {
     private val plain = ArrayList<String>(6236)
-    val verses: List<QuranVerse> = lines.filter { it.isNotEmpty() }.map { line ->
-        val part = line.split('\t')
-        plain += part[4]
-        QuranVerse(part[0].toInt(), part[1].toInt(), part[2].toInt(), part[3])
-    }.toList()
+    val verses: List<QuranVerse>
+
+    init {
+        val typed = ArrayList<String>()
+        val written = ArrayList<String>()
+        for (line in lines.asSequence().takeWhile { it.isNotEmpty() }) {
+            val forms = line.split('\t')
+            for (i in 1 until forms.size) {
+                typed += forms[0]
+                written += forms[i]
+            }
+        }
+        verses = lines.asSequence().map { line ->
+            val part = line.split('\t')
+            plain += spell(part[3], typed)
+            QuranVerse(part[0].toInt(), part[1].toInt(), part[2].toInt(), part[3], written)
+        }.toList()
+    }
 
     /** The two ways to read a place where the mushaf writes one word and people write one or two. */
     private val apart = plain.map { it.replace('_', ' ') }
@@ -64,7 +89,7 @@ class QuranText private constructor(lines: Sequence<String>) {
 
         @Synchronized
         fun open(context: Context, qalun: Boolean): QuranText = open.getOrPut(qalun) {
-            context.assets.open(if (qalun) "mushaf/qalun.txt" else "mushaf/hafs.txt").bufferedReader().useLines { QuranText(it) }
+            context.assets.open(if (qalun) "mushaf/qalun.txt" else "mushaf/hafs.txt").bufferedReader().useLines { QuranText(it.iterator()) }
         }
 
         /** Letters alone, without marks and with one form for each, so that every way of writing a word finds it. */

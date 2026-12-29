@@ -4,21 +4,27 @@
     make_text.py <folder of the data of the King Fahd Complex> <out folder>
 
 The data are hafsData_v18.json and QaloonData_v10.json, from the developers' page of the Complex
-(https://qurancomplex.gov.sa/en/techquran/dev/). Each line of the result is one verse:
+(https://qurancomplex.gov.sa/en/techquran/dev/). Most words come many times, so the result first has every
+word once, then an empty line, then the verses:
 
-    surah <tab> verse <tab> page <tab> text in the script of the mushaf <tab> the same in plain spelling
+    word in plain spelling <tab> the same in the script of the mushaf <tab> another way the script has it ...
 
-Both texts have the same number of words, so a word found in the plain one can be shown in the other.
+    surah <tab> verse <tab> page <tab> one letter for each word
+
+The letter U+0100 stands for the first word in script, the next letter for the second, and so on. This makes
+the app 470 KB smaller. Each word has both spellings, so one found in plain spelling can be shown in the other.
 Where the mushaf writes one word and people write two, such as "ya ayyuha", the plain text has "_".
 The plain spelling comes from the Complex for Hafs. For Qalun each word takes it from the same word of Hafs.
 """
 import json
 import re
 import sys
+from itertools import groupby
 from pathlib import Path
 
 LETTERS = re.compile('[ء-يٱ]')
 FOLD = str.maketrans({'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ٱ': 'ا', 'ى': 'ي', 'ة': 'ه', 'ؤ': 'و', 'ئ': 'ي'})
+FIRST_WORD = 0x100
 
 
 def words(text):
@@ -123,17 +129,26 @@ def qalun(rows, known):
     return out
 
 
+def pack(verses):
+    """The lines of a file: every word once, and the verses with one letter for each word."""
+    forms = sorted({pair for *_, script, plain in verses for pair in zip(plain, script)})
+    letter = {pair: chr(FIRST_WORD + i) for i, pair in enumerate(forms)}
+    assert FIRST_WORD + len(forms) < 0xD800, 'one letter is no longer enough'
+    for plain, same in groupby(forms, key=lambda pair: pair[0]):
+        yield '\t'.join([plain, *(script for _, script in same)])
+    yield ''
+    for surah, ayah, page, script, plain in verses:
+        assert len(script) == len(plain) and all(plain), (surah, ayah)
+        yield f"{surah}\t{ayah}\t{page}\t{''.join(letter[pair] for pair in zip(plain, script))}"
+
+
 def main(source, target):
     load = lambda name: json.loads(next(Path(source).rglob(name)).read_text('utf-8-sig'))
     h = hafs(load('hafsData_v18.json'))
     q = qalun(load('QaloonData_v10.json'), h)
     assert (len(h), len(q)) == (6236, 6214)
     for name, verses in (('hafs', h), ('qalun', q)):
-        lines = []
-        for surah, ayah, page, script, plain in verses:
-            assert len(script) == len(plain) and all(plain), (surah, ayah)
-            lines.append(f"{surah}\t{ayah}\t{page}\t{' '.join(script)}\t{' '.join(plain)}\n")
-        Path(target, name + '.txt').write_text(''.join(lines), 'utf-8')
+        Path(target, name + '.txt').write_text(''.join(line + '\n' for line in pack(verses)), 'utf-8')
 
 
 if __name__ == '__main__':
