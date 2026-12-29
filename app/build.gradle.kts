@@ -24,6 +24,10 @@ android {
         versionName = "1.3.0"
         // The app speaks Arabic only, so translations of the libraries are left out.
         androidResources.localeFilters += "ar"
+        // Where the pages of the mushaf are, the best source first. To try others: -PmushafSources=http://10.0.2.2:8099
+        val sources = (project.findProperty("mushafSources") as String?)
+            ?: "https://cdn.jsdelivr.net/gh/moftahgold/zad-mushaf@v1 https://raw.githubusercontent.com/moftahgold/zad-mushaf/v1"
+        buildConfigField("String", "MUSHAF_SOURCES", "\"$sources\"")
     }
 
     signingConfigs {

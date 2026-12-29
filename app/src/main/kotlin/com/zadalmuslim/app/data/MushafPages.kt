@@ -314,12 +314,8 @@ class MushafPages internal constructor(
         const val INSIDE = 3
         private const val TRIES = 3
 
-        /** Goes up when the pages are made anew. The old ones are then left where they are for older versions of the app. */
+        /** Goes up together with the address of the sources when the pages are made anew. */
         private const val EDITION = "v1"
-        private val SOURCES = listOf(
-            "https://cdn.jsdelivr.net/gh/moftahgold/zad-mushaf@$EDITION",
-            "https://raw.githubusercontent.com/moftahgold/zad-mushaf/$EDITION",
-        )
         private val open = HashMap<Boolean, MushafPages>()
 
         fun juzOf(page: Int): Int = Surahs.juz(page)
@@ -331,7 +327,7 @@ class MushafPages internal constructor(
             val app = context.applicationContext
             val name = if (qalun) "qalun" else "hafs"
             // Up to 65 MB, which must not fill the room that a phone has for backups.
-            MushafPages(name, File(app.noBackupFilesDir, "mushaf-$EDITION/$name"), app.assets::open, SOURCES, Notes(app, name))
+            MushafPages(name, File(app.noBackupFilesDir, "mushaf-$EDITION/$name"), app.assets::open, BuildConfig.MUSHAF_SOURCES.split(' '), Notes(app, name))
         }
 
         @Synchronized

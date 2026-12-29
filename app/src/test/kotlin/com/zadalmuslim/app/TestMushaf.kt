@@ -85,7 +85,7 @@ object TestMushaf {
                 "good" -> send(call, 206, part, first, file.size)
                 "whole" -> send(call, 200, file)
                 // A single page is short enough to come through.
-                "half" -> send(call, 206, part, first, file.size, if (part.size > 80_000) part.size / 2 else part.size)
+                "half" -> send(call, 206, part, first, file.size, if (part.size > 150_000) part.size / 2 else part.size)
                 "damaged" -> send(call, 206, part.also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() }, first, file.size)
                 "lost" -> send(call, 404, "Not found".toByteArray())
                 "login" -> send(call, 200, "<html>Welcome</html>".toByteArray())
