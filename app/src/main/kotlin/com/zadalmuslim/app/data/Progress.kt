@@ -14,12 +14,15 @@ data class DayRecord(val pages: Int = 0, val morning: Boolean = false, val eveni
 
 data class Mushaf(
     val qalun: Boolean = false,
-    /** 0 plain, 1 each verse in its own shade, 2 lines in two shades. */
+    /** A style of [MushafLook]. */
     val style: Int = 0,
     val paper: Int = 1,
     val page: Int = 1,
     val marks: List<Int> = emptyList(),
-)
+) {
+    /** The colours of tajweed follow the reading of Hafs, so the pages of Qalun stay plain. */
+    val look: MushafLook get() = MushafLook(if (qalun && style == MushafLook.TAJWEED) MushafLook.PLAIN else style, paper)
+}
 
 data class Tasbih(val kind: Int = 0, val count: Int = 0, val today: Int = 0, val vibrate: Boolean = true)
 
@@ -144,7 +147,7 @@ class Progress(context: Context) {
                     history = o.optJSONObject("history").entries { getJSONArray(it).ints() }
                         .map { (k, v) -> k.toLong() to DayRecord(v[0], v[1] == 1, v[2] == 1) }.toMap(),
                     mushaf = Mushaf(
-                        o.optBoolean("qalun"), o.optInt("style").coerceIn(0, 2), o.optInt("paper", 1).coerceIn(0, 3),
+                        o.optBoolean("qalun"), o.optInt("style").coerceIn(0, 3), o.optInt("paper", 1).coerceIn(0, 3),
                         o.optInt("page", 1).coerceIn(1, 604), o.optJSONArray("marks").ints().filter { it in 1..604 },
                     ),
                     tasbih = if (tasbih.size == 4) Tasbih(tasbih[0].coerceIn(0, 3), tasbih[1].coerceIn(0, 33), tasbih[2], tasbih[3] == 1) else Tasbih(),

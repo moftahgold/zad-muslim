@@ -324,7 +324,7 @@ private fun whole(file: MushafFile, number: Int, look: MushafLook, scale: Float)
     val used = minOf(scale, LARGEST / MushafFile.WIDTH)
     val width = (MushafFile.WIDTH * used).roundToInt().coerceAtLeast(1)
     val height = (MushafFile.HEIGHT * used).roundToInt().coerceAtLeast(1)
-    return Whole(MushafPainter.draw(file.page(number), look, width, height, used).ready(), scale)
+    return Whole(MushafPainter.draw(file.page(number, look.style == MushafLook.TAJWEED), look, width, height, used).ready(), scale)
 }
 
 private fun part(file: MushafFile, number: Int, look: MushafLook, state: MushafState, scale: Float): Sharp {
@@ -333,7 +333,7 @@ private fun part(file: MushafFile, number: Int, look: MushafLook, state: MushafS
     val top = (-corner.y / scale).coerceAtLeast(0f)
     val width = minOf(state.view.width, (MushafFile.WIDTH - left) * scale).roundToInt().coerceAtLeast(1)
     val height = minOf(state.view.height, (MushafFile.HEIGHT - top) * scale).roundToInt().coerceAtLeast(1)
-    return Sharp(number, MushafPainter.draw(file.page(number), look, width, height, scale, left, top).ready(), scale, left, top)
+    return Sharp(number, MushafPainter.draw(file.page(number, look.style == MushafLook.TAJWEED), look, width, height, scale, left, top).ready(), scale, left, top)
 }
 
 /** Sent to the screen's own memory ahead of time, so that turning does not wait for it. */

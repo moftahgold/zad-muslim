@@ -63,6 +63,7 @@ import com.zadalmuslim.app.data.MushafLook
 import com.zadalmuslim.app.data.MushafPainter
 import com.zadalmuslim.app.data.ProgressState
 import com.zadalmuslim.app.data.Surahs
+import com.zadalmuslim.app.data.Tajweed
 import com.zadalmuslim.app.data.Words
 import com.zadalmuslim.app.zad
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +86,7 @@ fun QuranScreen(progress: ProgressState, open: Int) {
     val view = LocalView.current
     val mushaf = progress.mushaf
     val state = rememberMushafState(if (open > 0) open else mushaf.page)
-    val look = MushafLook(mushaf.style, mushaf.paper)
+    val look = mushaf.look
     var bars by rememberSaveable { mutableStateOf(true) }
     var sheet by rememberSaveable { mutableStateOf("") }
     fun change(edit: (Mushaf) -> Mushaf) = store.update { it.copy(mushaf = edit(it.mushaf)) }
@@ -299,12 +300,13 @@ internal fun ColumnScope.MushafLooks(mushaf: Mushaf, change: ((Mushaf) -> Mushaf
         background = palette.card, thumb = palette.thumb, onThumb = palette.accent,
     )
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for ((style, name, about) in listOf(
+        for ((style, name, about) in listOfNotNull(
             Triple(MushafLook.PLAIN, "مصحف المدينة", "حبر واضح بلا ألوان"),
+            Triple(MushafLook.TAJWEED, "أحكام التجويد", "كل حكم بلونه، حرفًا حرفًا").takeUnless { mushaf.qalun },
             Triple(MushafLook.AYAHS, "ألوان الآيات", "لكل آية لون، ويعين على الحفظ"),
             Triple(MushafLook.LINES, "ألوان السطور", "سطر ملوّن وسطر بلا لون، فلا تضيع عينك"),
         )) {
-            val on = mushaf.style == style
+            val on = mushaf.look.style == style
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.card)
                     .border(if (on) 2.5.dp else 1.dp, if (on) palette.button else palette.line, RoundedCornerShape(14.dp))
@@ -318,6 +320,7 @@ internal fun ColumnScope.MushafLooks(mushaf: Mushaf, change: ((Mushaf) -> Mushaf
                     }
                     if (on) Icon(R.drawable.ic_check, 22.dp, palette.accent)
                 }
+                if (on && style == MushafLook.TAJWEED) Legend(mushaf.paper)
             }
         }
     }
@@ -333,11 +336,25 @@ internal fun ColumnScope.MushafLooks(mushaf: Mushaf, change: ((Mushaf) -> Mushaf
             ) { Text(name, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (i == 3) Color(0xFFECF3EE) else Color(0xFF17231E)) }
         }
     }
-    if (mushaf.qalun) Text("أرقام الآيات هنا على عدّ مصحف قالون، وتختلف قليلًا عن حفص.", size = 14.sp, color = palette.muted)
+    if (mushaf.qalun) Text("أرقام الآيات هنا على عدّ مصحف قالون، وتختلف قليلًا عن حفص. وألوان التجويد في رواية حفص وحدها.", size = 14.sp, color = palette.muted)
     Text(
         "الصفحات برسم مجمع الملك فهد لطباعة المصحف الشريف، محفوظة في التطبيق كاملة وتعمل بلا إنترنت.",
         size = 13.sp, color = palette.muted,
     )
+}
+
+/** What each colour of the tajweed pages means, on the paper that the pages have. */
+@Composable
+private fun Legend(paper: Int) = Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(MushafLook.GROUND[paper])).padding(horizontal = 12.dp, vertical = 10.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    val dark = paper == 3
+    for (rule in Tajweed.rules) Row(Modifier.semantics(true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(18.dp).background(Color(if (dark) rule.night else rule.ink), RoundedCornerShape(6.dp)))
+        Text(rule.name, size = 14.sp, weight = FontWeight.SemiBold, color = Color(if (dark) 0xFFECF3EE else 0xFF17231E))
+        Text(rule.about, Modifier.weight(1f), size = 13.sp, color = Color(if (dark) 0xFFB6C4BC else 0xFF4F5B55))
+    }
 }
 
 /** Three lines of a real page in the chosen look. */
@@ -347,7 +364,7 @@ private fun Sample(qalun: Boolean, look: MushafLook) {
     val picture by produceState<ImageBitmap?>(null, qalun, look) {
         value = withContext(Dispatchers.Default) {
             val scale = 1000 / MushafFile.WIDTH
-            MushafPainter.draw(MushafFile.open(context, qalun).page(3), look, 1000, (76 * scale).roundToInt(), scale, 0f, 36f).asImageBitmap()
+            MushafPainter.draw(MushafFile.open(context, qalun).page(3, look.style == MushafLook.TAJWEED), look, 1000, (76 * scale).roundToInt(), scale, 0f, 36f).asImageBitmap()
         }
     }
     Box(Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(10.dp)).background(Color(look.ground))) {

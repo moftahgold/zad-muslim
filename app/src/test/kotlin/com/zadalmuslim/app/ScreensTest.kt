@@ -151,6 +151,13 @@ class ScreensTest(private val look: String) {
     @Test fun quranLook() = shot("quranLook") {
         Sheet("نسخة المصحف", {}) { MushafLooks(progress.mushaf.copy(style = 1)) {} }
     }
+    @Test fun quranTajweed() = shot("quranTajweed") { QuranScreen(progress.copy(mushaf = progress.mushaf.copy(style = 3)), 50) }
+    @Test fun quranLookTajweed() = shot("quranLookTajweed") {
+        Sheet("نسخة المصحف", {}) { MushafLooks(progress.mushaf.copy(style = 3)) {} }
+    }
+    @Test fun quranLookQalun() = shot("quranLookQalun") {
+        Sheet("نسخة المصحف", {}) { MushafLooks(progress.mushaf.copy(style = 3, qalun = true)) {} }
+    }
     @Test fun quranIndex() = shot("quranIndex") {
         Sheet("الفهرس", {}) { MushafIndex(progress.mushaf.copy(page = 50), rememberMushafState(50), {}) {} }
     }

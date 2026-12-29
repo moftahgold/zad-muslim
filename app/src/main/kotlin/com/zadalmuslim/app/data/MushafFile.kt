@@ -23,6 +23,8 @@ class MushafPage(
     val marks: List<Path>,
     /** The written names of the surahs, one for each of [titles]. */
     val names: List<Path>,
+    /** The letters that a rule of tajweed colours, by their place in [Tajweed.rules]. */
+    val rules: List<Pair<Int, Path>> = emptyList(),
 )
 
 /**
@@ -35,10 +37,14 @@ class MushafFile private constructor(private val data: ByteBuffer) {
     val pages: Int = data.getInt(8)
 
     init {
-        require(data.getInt(0) == MAGIC && data.getInt(4) == 1) { "not a mushaf file" }
+        require(data.getInt(0) == MAGIC && data.getInt(4) in 1..2) { "not a mushaf file" }
     }
 
-    fun page(number: Int): MushafPage {
+    /** Whether the pages know which letters take the colours of tajweed. */
+    val hasTajweed: Boolean = data.getInt(4) == 2
+
+    /** With [tajweed] the coloured letters come apart from the text; without it they are part of it. */
+    fun page(number: Int, tajweed: Boolean = false): MushafPage {
         require(number in 1..pages) { "page $number" }
         val r = Reader(data, data.getInt(pageTable + (number - 1) * 4))
         var known = r.unsigned()
@@ -56,12 +62,15 @@ class MushafFile private constructor(private val data: ByteBuffer) {
         }
         val paths = List(2) { ArrayList<Path>() }
         val names = List(titles.size) { Path() }
+        val rules = ArrayList<Pair<Int, Path>>()
         var x = 0
         var y = 0
         repeat(r.unsigned()) {
             val kind = r.byte()
+            val rule = if (kind and COLOURED != 0) r.byte() else -1
             val fill = if (kind and 4 != 0) Path.FillType.EVEN_ODD else Path.FillType.WINDING
             val isName = kind and 3 == NAME
+            val isShown = kind and (if (tajweed) PLAIN_ONLY else TAJWEED_ONLY) == 0
             val path = Path()
             path.fillType = fill
             repeat(r.unsigned()) {
@@ -69,6 +78,7 @@ class MushafFile private constructor(private val data: ByteBuffer) {
                 val shape = if (back == 0) known++ else known - back
                 x += r.signed()
                 y += r.signed()
+                if (!isShown) return@repeat
                 if (isName) {
                     val i = titles.indices.minBy { abs(y / UNIT - (titles[it].top + titles[it].bottom) / 2) }
                     names[i].fillType = fill
@@ -77,9 +87,9 @@ class MushafFile private constructor(private val data: ByteBuffer) {
                     add(shape, x, y, path)
                 }
             }
-            if (!isName) paths[kind and 3] += path
+            if (isShown && !isName) if (tajweed && rule >= 0) rules += rule to path else paths[kind and 3] += path
         }
-        return MushafPage(number, titles, ayahs, paths[0], paths[1], names)
+        return MushafPage(number, titles, ayahs, paths[0], paths[1], names, rules)
     }
 
     private fun add(shape: Int, x0: Int, y0: Int, path: Path) {
@@ -134,6 +144,9 @@ class MushafFile private constructor(private val data: ByteBuffer) {
         const val HEIGHT = 550f
         private const val UNIT = 25f
         private const val NAME = 2
+        private const val PLAIN_ONLY = 8
+        private const val TAJWEED_ONLY = 16
+        private const val COLOURED = 32
         private const val MAGIC = 0x53554D5A // ZMUS
 
         private val open = HashMap<Boolean, MushafFile>()

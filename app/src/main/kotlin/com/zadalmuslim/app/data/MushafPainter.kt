@@ -18,6 +18,8 @@ data class MushafLook(val style: Int, val paper: Int) {
         const val PLAIN = 0
         const val AYAHS = 1
         const val LINES = 2
+        /** The letters in the colours of their rules. Only the pages of Hafs know them. */
+        const val TAJWEED = 3
 
         val paperNames = listOf("أبيض", "كريمي", "أخضر", "ليلي")
         val GROUND = intArrayOf(0xFFFFFFFF.toInt(), 0xFFFBF4E3.toInt(), 0xFFE9F3EA.toInt(), 0xFF0F1A16.toInt())
@@ -57,6 +59,7 @@ object MushafPainter {
             for (path in paths) if (RectF.intersects(boundsOf(path), seen)) canvas.drawPath(path, paint)
         }
         fill(page.text, if (look.isDark) 0xFFECF3EE.toInt() else 0xFF17231E.toInt())
+        for ((rule, path) in page.rules) fill(listOf(path), Tajweed.rules[rule].run { if (look.isDark) night else ink })
         fill(page.marks, if (look.isDark) 0xFFD9BC7E.toInt() else 0xFF8A6420.toInt())
         fill(page.names, 0xFFF3D9A4.toInt())
         return bitmap

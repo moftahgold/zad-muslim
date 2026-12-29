@@ -1,6 +1,10 @@
 """Packs the King Fahd Complex page artwork of one riwaya into a small vector file for the app.
 
-usage: python3 -I tools/make_mushaf.py <quran-svg checkout>/mushafs/<riwaya>/kfqc <out.mus>
+usage: python3 -I tools/make_mushaf.py <quran-svg checkout>/mushafs/<riwaya>/kfqc <out.mus> [<tajweed folder>]
+
+The tajweed folder is what tools/tajweed_pages.mjs writes: the same pages with every letter that a
+rule colours. Where the print joins letters of different colours in one outline, the page keeps
+that outline for the plain look and its pieces for the coloured one.
 
 The 604 pages are drawn from about a million outlines, and most of them (dots, vowel signs, whole
 letters) come back again and again. Every outline is stored once and pages only say where it goes,
@@ -8,13 +12,15 @@ so a whole mushaf takes a tenth of the room its pages would take as pictures, an
 every zoom.
 
 File layout, little endian, U = unsigned varint, S = zigzag varint, lengths in 1/25 of a point:
-  "ZMUS" u32 version, u32 pages, u32 shapes, u32 page table offset, u32 shape table offset
+  "ZMUS" u32 version (2 with tajweed), u32 pages, u32 shapes, u32 page table offset, u32 shape table offset
   shape: U segments, bits (1 = curve) in ceil(n/8) bytes, then S pairs, each from the point before
   page:  U shapes used by the pages before, U titles, {U surah, U top, U height}
          U ayahs, {U surah, U ayah, U boxes, {U left, U top, U width, U height}}
-         U groups, {u8 kind | 4 when even-odd, U outlines, {U new shapes seen - id, S dx, S dy}}
+         U groups, {u8 kind | 4 when even-odd | 8 plain look only | 16 coloured look only | 32 when a
+                   u8 colour follows, U outlines, {U new shapes seen - id, S dx, S dy}}
   tables: u32 offsets, one more than there are entries
 kind: 0 text, 1 ayah mark, 2 surah title
+colour: an index into the legend, see COLOURS
 """
 import json
 import re
@@ -29,6 +35,9 @@ UNIT = 25
 NEAR = 2  # outlines whose points all agree within 1/12 of a point are the same outline
 TOKEN = re.compile(r'([A-Za-z])|(-?\d*\.?\d+(?:e-?\d+)?)')
 TEXT, MARK, TITLE = 0, 1, 2
+EVEN_ODD, PLAIN_ONLY, TINTED_ONLY, COLOURED = 4, 8, 16, 32
+# The classes of the scheme that share a line of its legend share its colour.
+COLOURS = ('9a1040', 'ff1f3a', 'ff7a1a', 'e8b830', '5e996e', '12a8f0', '264f86', 'a5a3a4')
 
 
 def multiply(m, n):
@@ -118,8 +127,86 @@ def outlines(d, m):
     return [o for o in out if o[1]]
 
 
+def path_outlines(path):
+    """The outlines of a path of the tajweed folder, as outlines() gives them."""
+    points = [v * UNIT for v in path['pts']]
+    at = 0
+    out = []
+
+    def point():
+        nonlocal at
+        at += 2
+        return points[at - 2], points[at - 1]
+
+    here = (0, 0)
+    for op in path['ops']:
+        if op == '0':
+            here = point()
+            out.append([here, []])
+        elif op == '1':
+            here = point()
+            out[-1][1].append((here,))
+        elif op == '2':
+            a, end = point(), point()
+            c1 = tuple(h + 2 / 3 * (c - h) for h, c in zip(here, a))
+            c2 = tuple(e + 2 / 3 * (c - e) for e, c in zip(end, a))
+            out[-1][1].append((c1, c2, end))
+            here = end
+        elif op == '3':
+            c1, c2, here = point(), point(), point()
+            out[-1][1].append((c1, c2, here))
+    return [o for o in out if o[1]]
+
+
+def rounded(start, segments):
+    x0, y0 = round(start[0]), round(start[1])
+    bits = tuple(len(s) == 3 for s in segments)
+    return x0, y0, bits, tuple(round(v) - o for s in segments for p in s for v, o in zip(p, (x0, y0)))
+
+
+def tint(groups, file):
+    """Splits the groups of a page by the colour that each outline takes, and adds the cut letters."""
+    page = json.load(open(file))
+    plain, drawn = set(page['plain']), set(page['drawn'])
+    places = {}
+    extra = {}
+    for path in page['paths']:
+        rgb = path['color'] >> 8
+        colour = COLOURS.index(f'{rgb:06x}') if rgb else None
+        shapes = [rounded(*o) for o in path_outlines(path)]
+        flags = (EVEN_ODD if path['eo'] else 0) | (0 if colour is None else COLOURED)
+        if path['i'] in plain:
+            mode = (flags, colour) if path['i'] in drawn else (PLAIN_ONLY, None)
+            for x, y, bits, _ in shapes:
+                places.setdefault((x // 4, y // 4, len(bits)), []).append([x, y, mode])
+        elif shapes:
+            extra.setdefault((TEXT | TINTED_ONLY | flags, colour), []).extend(shapes)
+
+    def mode_of(x, y, count):
+        near = [p for i in (-1, 0, 1) for j in (-1, 0, 1) for p in places.get((x // 4 + i, y // 4 + j, count), ())
+                if abs(p[0] - x) <= 1 and abs(p[1] - y) <= 1]
+        modes = {p[2] for p in near}
+        if len(modes) != 1:
+            raise ValueError(f'{file}: {modes} at {x / UNIT}, {y / UNIT}')
+        return modes.pop()
+
+    out = []
+    for kind, even_odd, _, items in groups:
+        parts = {}
+        for item in items:
+            box = extent(item)
+            if box[3] < 0 or box[1] > 550 * UNIT:  # the artwork left a few strokes beside the page
+                continue
+            flags, colour = mode_of(item[0], item[1], len(item[2]))
+            parts.setdefault((kind | flags & ~EVEN_ODD, colour), []).append(item)
+        if kind != TEXT and len(parts) > 1:
+            raise ValueError(f'{file}: a coloured sign')
+        out += [(flags, even_odd, colour, items) for (flags, colour), items in parts.items()]
+    return out + [(flags & ~EVEN_ODD, bool(flags & EVEN_ODD), colour, items) for (flags, colour), items in extra.items()]
+
+
 def read_page(job):
-    folder, number = job
+    folder, number, tajweed = job
     root = ET.fromstring(brotli.decompress(open(f'{folder}/svg-br/{number:03}.svg.br', 'rb').read()))
     left, top, width, height = (float(v) for v in root.get('viewBox').split())
     assert (width, height) == (345, 550), number
@@ -131,14 +218,9 @@ def read_page(job):
         kind = {'ayah_markers': MARK, 'content': TEXT}.get(element.get('id'), kind)
         m = multiply(m, matrix(element.get('transform')))
         if element.tag.endswith('}path'):
-            shapes = []
-            for start, segments in outlines(element.get('d'), m):
-                x0, y0 = round(start[0]), round(start[1])
-                bits = tuple(len(s) == 3 for s in segments)
-                points = tuple(round(v) - o for s in segments for p in s for v, o in zip(p, (x0, y0)))
-                shapes.append((x0, y0, bits, points))
+            shapes = [rounded(*o) for o in outlines(element.get('d'), m)]
             if shapes:
-                groups.append((kind, element.get('fill-rule') == 'evenodd', shapes))
+                groups.append((kind, element.get('fill-rule') == 'evenodd', None, shapes))
         for child in element:
             walk(child, m, kind)
 
@@ -160,8 +242,19 @@ def read_page(job):
                 for x0, x1 in zip(cuts[::2], cuts[1::2]):
                     boxes.append((x0, y0, x1, y1))
         boxes = [tuple(max(0, round(v * UNIT)) for v in b) for b in boxes if b[2] - b[0] > 1 and b[3] - b[1] > 4]
+        if a['ayahNumber'] == 1:
+            # The source gives some first verses the blank end of the line above the title too.
+            boxes.sort(key=lambda b: b[1])
+            for i in range(len(boxes) - 1, 0, -1):
+                if boxes[i][1] - boxes[i - 1][3] > 20 * UNIT:
+                    del boxes[:i]
+                    break
         ayahs.append((a['surahNumber'], a['ayahNumber'], boxes))
-    return number, groups, ayahs
+    titles = [(surah, title_band(number, surah, boxes, groups)) for surah, ayah, boxes in ayahs if ayah == 1]
+    groups = split_titles(groups, [t[1] for t in titles])
+    if tajweed:
+        groups = tint(groups, f'{tajweed}/{number:03}.json')
+    return number, groups, ayahs, titles
 
 
 def extent(shape):
@@ -216,18 +309,13 @@ class Shapes:
         return number
 
 
-def main(folder, out):
-    with Pool(2) as pool:
-        pages = pool.map(read_page, [(folder, n) for n in range(1, 605)], chunksize=8)
+def main(folder, out, tajweed=None):
+    with Pool() as pool:
+        pages = pool.map(read_page, [(folder, n, tajweed) for n in range(1, 605)], chunksize=8)
     shapes = Shapes()
     packed = []
     title_count = instances = 0
-    for number, groups, ayahs in pages:
-        titles = []
-        for surah, ayah, boxes in ayahs:
-            if ayah == 1:
-                titles.append((surah, title_band(number, surah, boxes, groups)))
-        groups = split_titles(groups, [t[1] for t in titles])
+    for number, groups, ayahs, titles in pages:
         title_count += len(titles)
         body = bytearray(unsigned(len(shapes.data)) + unsigned(len(titles)))
         for surah, (top, bottom) in titles:
@@ -239,8 +327,10 @@ def main(folder, out):
                 body += unsigned(x0) + unsigned(y0) + unsigned(x1 - x0) + unsigned(y1 - y0)
         body += unsigned(len(groups))
         px = py = 0
-        for kind, even_odd, items in groups:
-            body.append(kind | (4 if even_odd else 0))
+        for kind, even_odd, colour, items in groups:
+            body.append(kind | (EVEN_ODD if even_odd else 0))
+            if colour is not None:
+                body.append(colour)
             body += unsigned(len(items))
             for x, y, bits, points in items:
                 before = len(shapes.data)
@@ -266,7 +356,7 @@ def main(folder, out):
         f.write(struct.pack(f'<{len(tables[1])}I', *tables[1]))
         size = f.tell()
         f.seek(0)
-        f.write(b'ZMUS' + struct.pack('<5I', 1, len(packed), len(shapes.data), page_table, shape_table))
+        f.write(b'ZMUS' + struct.pack('<5I', 2 if tajweed else 1, len(packed), len(shapes.data), page_table, shape_table))
     print(f'{out}: {size / 1e6:.1f} MB, {instances} outlines from {len(shapes.data)} shapes, {title_count} titles')
 
 
@@ -281,7 +371,7 @@ def title_band(number, surah, boxes, groups):
 
 
 def title_centre_of_opening_page(groups):
-    top = min(extent(s)[1] for kind, _, shapes in groups if kind == TEXT for s in shapes)
+    top = min(extent(s)[1] for kind, _, _, shapes in groups if kind == TEXT for s in shapes)
     return top + 11 * UNIT
 
 
@@ -289,19 +379,20 @@ def split_titles(groups, bands):
     if not bands:
         return groups
     out = []
-    for kind, even_odd, items in groups:
+    for kind, even_odd, colour, items in groups:
         if kind != TEXT:
-            out.append((kind, even_odd, items))
+            out.append((kind, even_odd, colour, items))
             continue
         plain, title = [], []
         for item in items:
             _, y0, _, y1 = extent(item)
             middle = (y0 + y1) / 2
-            (title if any(a <= middle < b for a, b in bands) else plain).append(item)
+            # A sign below the last line of the surah before can hang into the band of the name.
+            (title if any(a + UNIT / 2 <= middle < b for a, b in bands) else plain).append(item)
         if plain:
-            out.append((TEXT, even_odd, plain))
+            out.append((TEXT, even_odd, None, plain))
         if title:
-            out.append((TITLE, even_odd, title))
+            out.append((TITLE, even_odd, None, title))
     return out
 
 
