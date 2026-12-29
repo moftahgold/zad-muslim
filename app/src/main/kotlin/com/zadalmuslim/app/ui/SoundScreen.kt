@@ -320,7 +320,6 @@ private fun EditSheet(recording: Recording, settings: Settings, change: ((Settin
     Sheet("تعديل التسجيل", onClose, tall = false) { close ->
         NameField(name) { name = it }
         FajrRow(fajr) { fajr = it }
-        if (recording.credit.isNotEmpty()) Text(recording.credit, Modifier.padding(horizontal = 6.dp, vertical = 6.dp), 13.sp, color = palette.muted)
         MainButton("احفظ", {
             val next = recording.copy(name = name.trim().ifEmpty { recording.name }, fajr = fajr)
             context.zad.recordings.change(next)

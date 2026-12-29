@@ -10,16 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,52 +37,28 @@ import com.zadalmuslim.app.data.Muezzins
 import com.zadalmuslim.app.data.Phone
 import com.zadalmuslim.app.data.Recording
 import com.zadalmuslim.app.zad
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
- * The famous muezzins. One whose owner gave permission is brought by the app itself. For the others the app
- * opens the page where the user can get the adhan for their own use, and then takes the file in under the right name.
+ * The famous muezzins. The app opens the page where the user can get the adhan for their own use, and then takes
+ * the file in under the right name.
  */
 @Composable
 fun MuezzinsScreen(forFajr: Boolean) {
     val nav = LocalNav.current
     val context = LocalContext.current
     val change = rememberChange()
-    val scope = rememberCoroutineScope()
     val settings by context.zad.settings.flow.collectAsStateWithLifecycle()
     val recordings by context.zad.recordings.flow.collectAsStateWithLifecycle()
     val preview = rememberPreview()
-    var groups by remember { mutableStateOf(Muezzins.load(context)) }
-    LaunchedEffect(Unit) { Muezzins.refresh(context)?.let { groups = it } }
+    val groups = remember { Muezzins.load(context) }
     var tab by rememberSaveable { mutableIntStateOf(if (forFajr) 1 else 0) }
     var opened by rememberSaveable { mutableStateOf("") }
-    var bringing by remember { mutableStateOf("") }
-    var part by remember { mutableFloatStateOf(0f) }
     var message by remember { mutableStateOf("") }
 
     fun use(recording: Recording) = change { Sounds.choose(it, AdhanSound(recording.id, recording.name), recording.fajr) }
-
-    fun bring(muezzin: Muezzin) {
-        if (bringing.isNotEmpty()) return
-        scope.launch {
-            bringing = muezzin.id
-            part = 0f
-            message = try {
-                use(Muezzins.download(context, muezzin, context.zad.recordings) { part = it })
-                "نزل أذان ${muezzin.name}، وسيُسمع عند الأذان"
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: IOException) {
-                "تعذّر التنزيل. تأكد من الاتصال ثم جرّب مرة أخرى."
-            } finally {
-                bringing = ""
-            }
-        }
-    }
 
     Page("مشاهير المؤذنين", nav::back, 216.dp, hero = {
         Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 76.dp, bottom = 22.dp)) {
@@ -118,25 +91,16 @@ fun MuezzinsScreen(forFajr: Boolean) {
                                 else -> muezzin.about
                             },
                             last = i == shown.lastIndex,
-                            onClick = {
-                                when {
-                                    recording != null -> use(recording)
-                                    muezzin.file.isNotEmpty() -> bring(muezzin)
-                                    else -> opened = muezzin.id
-                                }
-                            },
+                            onClick = { if (recording != null) use(recording) else opened = muezzin.id },
                         ) {
-                            when {
-                                value != null -> {
-                                    val on = preview.playing == value
-                                    RoundButton(
-                                        if (on) R.drawable.ic_pause else R.drawable.ic_play, if (on) "أوقف" else "استمع إلى ${muezzin.name}",
-                                        { preview.toggle(value, muezzin.fajr) }, background = palette.ground, color = palette.accent, iconSize = 20.dp,
-                                    )
-                                }
-                                bringing == muezzin.id -> ProgressLine(part, Modifier.widthIn(max = 72.dp), track = palette.ground)
-                                muezzin.file.isNotEmpty() -> SoftButton("نزّل", { bring(muezzin) }, background = palette.ground)
-                                else -> SoftButton("أضف", { opened = muezzin.id }, background = palette.ground)
+                            if (value != null) {
+                                val on = preview.playing == value
+                                RoundButton(
+                                    if (on) R.drawable.ic_pause else R.drawable.ic_play, if (on) "أوقف" else "استمع إلى ${muezzin.name}",
+                                    { preview.toggle(value, muezzin.fajr) }, background = palette.ground, color = palette.accent, iconSize = 20.dp,
+                                )
+                            } else {
+                                SoftButton("أضف", { opened = muezzin.id }, background = palette.ground)
                             }
                         }
                     }
@@ -181,7 +145,6 @@ private fun MuezzinRow(muezzin: Muezzin, about: String, last: Boolean, onClick: 
 @Composable
 private fun GetSheet(muezzin: Muezzin, onClose: () -> Unit, onAdded: (Recording) -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var visited by rememberSaveable(muezzin.id) { mutableStateOf(false) }
     var problem by remember { mutableStateOf("") }
     var source by remember { mutableStateOf<Uri?>(null) }

@@ -21,8 +21,6 @@ data class Recording(
     val fajr: Boolean,
     /** Which entry of [Muezzins] it is, so that the list can show that it is here. */
     val muezzin: String = "",
-    /** Whom to thank, when the owner asked for it. */
-    val credit: String = "",
     val length: Int = 0,
 )
 
@@ -53,7 +51,7 @@ class Recordings(context: Context) {
     /** Copies [source] into the app. A file that cannot be played is refused now, not at dawn. */
     @Synchronized
     @Throws(IOException::class)
-    fun add(source: InputStream, name: String, fajr: Boolean, muezzin: String = "", credit: String = ""): Recording {
+    fun add(source: InputStream, name: String, fajr: Boolean, muezzin: String = ""): Recording {
         folder.mkdirs()
         val fresh = File(folder, "new")
         try {
@@ -73,7 +71,7 @@ class Recordings(context: Context) {
             val old = state.value.find { muezzin.isNotEmpty() && it.muezzin == muezzin }
             val id = old?.id ?: (AdhanSound.OWN + System.currentTimeMillis().toString(36))
             if (!fresh.renameTo(file(id))) throw IOException("cannot keep")
-            val recording = Recording(id, name.trim().take(NAME_LENGTH).ifEmpty { "تسجيل من هاتفك" }, fajr, muezzin, credit, length)
+            val recording = Recording(id, name.trim().take(NAME_LENGTH).ifEmpty { "تسجيل من هاتفك" }, fajr, muezzin, length)
             keep(if (old == null) state.value + recording else state.value.map { if (it.id == id) recording else it })
             return recording
         } finally {
@@ -126,7 +124,7 @@ class Recordings(context: Context) {
         for (r in list) {
             out.put(
                 JSONObject().put("id", r.id).put("name", r.name).put("fajr", r.fajr)
-                    .put("muezzin", r.muezzin).put("credit", r.credit).put("length", r.length),
+                    .put("muezzin", r.muezzin).put("length", r.length),
             )
         }
         val fresh = File(folder, "list.new")
@@ -144,7 +142,7 @@ class Recordings(context: Context) {
         List(list.length()) { list.getJSONObject(it) }.map {
             Recording(
                 it.getString("id"), it.getString("name"), it.optBoolean("fajr"),
-                it.optString("muezzin"), it.optString("credit"), it.optInt("length"),
+                it.optString("muezzin"), it.optInt("length"),
             )
         }.filter { file(it.id).length() > 0 }
     } catch (_: IOException) {

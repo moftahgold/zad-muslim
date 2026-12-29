@@ -116,22 +116,10 @@ class SoundsTest {
     }
 
     @Test
-    fun `the list of muezzins is sound, and a newer one adds to it`() {
-        val own = Muezzins.load(app)
-        val all = own.flatMap { it.muezzins }
+    fun `every famous muezzin has a name and a page`() {
+        val all = Muezzins.load(app).flatMap { it.muezzins }
         assertTrue(all.size >= 25 && all.any { it.fajr })
         assertEquals(all.size, all.map { it.id }.toSet().size)
         assertTrue(all.all { it.page.startsWith("https://") && it.name.isNotBlank() })
-        val newer = requireNotNull(
-            Muezzins.parse(
-                """{"groups":[{"t":"المسجد الحرام","i":[{"id":"mulla","n":"علي أحمد ملا","f":"https://x.test/m.ogg"},{"id":"new","n":"مؤذن جديد","f":"https://x.test/n.ogg"},
-                {"id":"bad","n":"بلا أمان","f":"http://x.test/b.ogg"}]},{"t":"تركيا","i":[{"id":"tr","n":"مؤذن","p":"https://x.test"}]}]}""",
-            ),
-        )
-        val merged = Muezzins.merge(own, newer)
-        assertEquals("https://x.test/m.ogg", merged.first().muezzins.first { it.id == "mulla" }.file)
-        assertTrue(merged.first().muezzins.any { it.id == "new" } && merged.last().title == "تركيا")
-        assertTrue(merged.flatMap { it.muezzins }.none { it.id == "bad" })
-        assertNull(Muezzins.parse("<html>"))
     }
 }

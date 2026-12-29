@@ -24,8 +24,6 @@ android {
         versionName = "1.1.0"
         // The app speaks Arabic only, so translations of the libraries are left out.
         androidResources.localeFilters += "ar"
-        // Where the newer list of muezzins is. Empty leaves the app with the list it came with. See tools/muezzins.md.
-        buildConfigField("String", "MUEZZINS", "\"${providers.gradleProperty("muezzins").getOrElse("")}\"")
     }
 
     signingConfigs {
