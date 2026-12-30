@@ -24,6 +24,12 @@ object Sounds {
         Builtin("adhan_khalaf", "أحمد خلف", "أداء هادئ، 2:21", R.raw.adhan_khalaf, FAJR),
         Builtin("adhan_khalaf_2", "أحمد خلف، تسجيل ثانٍ", "أداء أقصر، 1:27", R.raw.adhan_khalaf_2, FAJR),
         Builtin("adhan_azeez", "عاقب عزيز", "1:25", R.raw.adhan_azeez, FAJR),
+        Builtin("adhan_nafees", "أحمد النفيس", "3:22", R.raw.adhan_nafees, FAJR),
+        Builtin("adhan_alafasy_1", "مشاري العفاسي", "3:33", R.raw.adhan_alafasy_1, FAJR),
+        Builtin("adhan_alafasy_2", "مشاري العفاسي، تسجيل ثانٍ", "3:56", R.raw.adhan_alafasy_2, FAJR),
+        Builtin("adhan_alafasy_3", "مشاري العفاسي، تسجيل ثالث", "4:12", R.raw.adhan_alafasy_3, FAJR),
+        Builtin("adhan_zahrani", "منصور الزهراني", "2:11", R.raw.adhan_zahrani, FAJR),
+        Builtin("adhan_ozcan", "مصطفى أوزجان", "3:51", R.raw.adhan_ozcan, FAJR),
     )
     private val fajrAdhans = listOf(
         Builtin(FAJR, "أحمد خلف، أذان الفجر", "فيه «الصلاة خير من النوم»، 1:39", R.raw.fajr_khalaf),

@@ -1,9 +1,9 @@
-"""Makes the four adhans that ship with the app from the recordings as their owners published them.
+"""Makes the adhans that ship with the app from the recordings as their owners published them.
 
 usage: python3 tools/make_adhans.py <folder with the recordings> app/src/main/res/raw   (needs ffmpeg with libopus)
 
 The recordings keep the names they have in github.com/nandxorandor/athan (CC BY 4.0, app/src/main/assets/athan)
-and in Wikimedia Commons (CC0).
+and in Wikimedia Commons (CC0); the last six come from Islamic Network.
 Each is cut at both ends and brought to one loudness. A plain gain keeps the voice as it was recorded,
 and a limiter only catches the peaks.
 
@@ -24,6 +24,13 @@ ADHANS = [
     ('adhan_khalaf_2', 'Developer_Athan-2.mp3', 0.75, 88.0, HISS),
     ('adhan_azeez', 'The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3', 0.2, 85.6, None),
     ('fajr_khalaf', 'Developer_Athan-3_Fajr.mp3', 0.4, 99.5, HISS),
+    # From cdn.aladhan.com/audio/adhans (Islamic Network). It allows them in apps that sell nothing; the muezzins keep their rights.
+    ('adhan_nafees', 'ahmad-al-nafees.mp3', 8.7, 211.2, None),
+    ('adhan_alafasy_1', 'alafasy-1.mp3', 0.4, 213.0, None),
+    ('adhan_alafasy_2', 'alafasy-2.mp3', 4.9, 240.4, None),
+    ('adhan_alafasy_3', 'alafasy-3.mp3', 0.95, 253.2, None),
+    ('adhan_zahrani', 'mansour-al-zahrani.mp3', 0.0, 131.5, None),
+    ('adhan_ozcan', 'mustafa-ozcan.mp3', 0.0, 231.2, None),
 ]
 
 
