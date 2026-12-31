@@ -1,0 +1,77 @@
+# Builds the app on GitHub: a release APK and AAB, signed when the key is in the repository's secrets,
+# and a debug APK that installs on any phone. Nothing is published anywhere; the files stay on the run's page.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The key never lives in the repository. Add these four secrets to sign the release:
+      # KEYSTORE_BASE64 (the .jks file in base64), STORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD.
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/zad-release.jks"
+            {
+              echo "storeFile=$RUNNER_TEMP/zad-release.jks"
+              echo "storePassword=$STORE_PASSWORD"
+              echo "keyAlias=$KEY_ALIAS"
+              echo "keyPassword=$KEY_PASSWORD"
+            } > keystore.properties
+            echo "The release is signed."
+          else
+            echo "::notice::No signing key in the secrets, so the release APK is unsigned. The debug APK installs anyway."
+          fi
+
+      - name: Build
+        run: ./gradlew --no-daemon --stacktrace assembleRelease bundleRelease assembleDebug
+
+      # The pages of the mushaf inside the app are the pages of the source.
+      - name: Test the mushaf
+        run: ./gradlew --no-daemon testDebugUnitTest --tests '*MushafBundleTest'
+
+      - name: Forget the key
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/zad-release.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zad-almuslim-release
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zad-almuslim-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
