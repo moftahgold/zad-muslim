@@ -1,6 +1,18 @@
 package com.zadalmuslim.app.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.semantics.contentDescription
+import com.zadalmuslim.app.data.PATTERNS
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -145,9 +157,14 @@ fun SettingsScreen(settings: Settings) {
                 SettingRow("الوضع الليلي", "ألوان داكنة مريحة للعين", R.drawable.ic_moon) {
                     Switch(dark, "الوضع الليلي") { on -> change { it.copy(night = if (on) Night.DARK else Night.LIGHT) } }
                 }
-                SettingRow("نظام 24 ساعة", "مثل 15:25 بدل 3:25 م", R.drawable.ic_clock, last = true) {
+                SettingRow("نظام 24 ساعة", "مثل 15:25 بدل 3:25 م", R.drawable.ic_clock) {
                     Switch(settings.clock24, "نظام 24 ساعة") { on -> change { it.copy(clock24 = on) } }
                 }
+                SettingRow("لون التطبيق", accents[settings.accent].name, R.drawable.ic_palette) { NewBadge() }
+                Swatches(settings.accent) { i -> change { it.copy(accent = i) } }
+                Line()
+                SettingRow("النقش", "الزخرفة اللي ورا الساعة وفي خلفية الشاشات", R.drawable.ic_star) { NewBadge() }
+                PatternTiles(settings.pattern) { i -> change { it.copy(pattern = i) } }
             }
             Gap(10.dp)
         }
@@ -313,3 +330,78 @@ private val PRIVACY = listOf(
     "كتم الرنين" to "إن فعّلته، يشغّل التطبيق وضع عدم الإزعاج وقت الصلاة ثم يوقفه. لا يقرأ مكالماتك ولا رسائلك.",
     "الحذف" to "احذف كل ما حفظه التطبيق من صفحة الإعدادات في أي وقت، أو بحذف التطبيق.",
 )
+
+@Composable
+private fun NewBadge() = Text(
+    "جديد", Modifier.clip(RoundedCornerShape(10.dp)).background(palette.tint).padding(horizontal = 9.dp, vertical = 2.dp),
+    12.sp, FontWeight.SemiBold, palette.accent,
+)
+
+/** The eight colours, four to a row, each a round drop of the colour with a ring around the chosen one. */
+@Composable
+private fun Swatches(chosen: Int, onChoose: (Int) -> Unit) = Column(
+    Modifier.fillMaxWidth().padding(bottom = 12.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    for (row in accents.indices.chunked(4)) {
+        Row(Modifier.fillMaxWidth()) {
+            for (i in row) {
+                val accent = accents[i]
+                val on = i == chosen
+                Column(
+                    Modifier.weight(1f).heightIn(min = 72.dp)
+                        .selectable(on, remember { MutableInteractionSource() }, null, role = Role.RadioButton) { onChoose(i) }
+                        .semantics { contentDescription = "لون ${accent.name}" },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                ) {
+                    Box(
+                        Modifier.size(46.dp).border(2.dp, if (on) accent.color else Color.Transparent, CircleShape).padding(5.dp)
+                            .clip(CircleShape).background(Brush.linearGradient(listOf(accent.glow, accent.color))),
+                        contentAlignment = Alignment.Center,
+                    ) { if (on) Icon(R.drawable.ic_check, 18.dp, Color.White) }
+                    Text(accent.name, size = 12.sp, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) palette.ink else palette.muted, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** The six patterns, three to a row, each drawn small on a tile of glass, in the same soft gold. */
+@Composable
+private fun PatternTiles(chosen: Int, onChoose: (Int) -> Unit) = Column(
+    Modifier.fillMaxWidth().padding(bottom = 14.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    val gold = palette.gold
+    for (row in (0 until PATTERNS).chunked(3)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (i in row) {
+                val on = i == chosen
+                val shape = RoundedCornerShape(14.dp)
+                Column(
+                    Modifier.weight(1f).glass(shape).border(if (on) 2.dp else 0.dp, if (on) palette.accent else Color.Transparent, shape)
+                        .selectable(on, remember { MutableInteractionSource() }, null, role = Role.RadioButton) { onChoose(i) }
+                        .semantics { contentDescription = "نقش ${Patterns.names[i]}" }
+                        .padding(bottom = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Canvas(Modifier.fillMaxWidth().height(58.dp).clip(shape)) {
+                        val unit = 1.dp.toPx()
+                        val tile = Patterns.tile(i, 34f)
+                        var x = 0f
+                        while (x < size.width) {
+                            var y = 0f
+                            while (y < size.height) {
+                                withTransform({ translate(x, y); scale(unit, unit, Offset.Zero) }) {
+                                    drawPath(tile.path, gold, alpha = 0.75f, style = Stroke(1f))
+                                }
+                                y += tile.height * unit
+                            }
+                            x += tile.width * unit
+                        }
+                    }
+                    Text(Patterns.names[i], size = 12.sp, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) palette.accent else palette.muted, maxLines = 1)
+                }
+            }
+        }
+    }
+}

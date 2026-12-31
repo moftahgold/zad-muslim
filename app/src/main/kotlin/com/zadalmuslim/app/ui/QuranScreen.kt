@@ -121,7 +121,7 @@ fun QuranScreen(progress: ProgressState, open: Int) {
         onDispose { view.keepScreenOn = false }
     }
 
-    Box(Modifier.fillMaxSize().background(palette.card)) {
+    Box(Modifier.fillMaxSize().background(palette.ground).background(palette.card)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // On a low screen the buttons fit in one row, and the page gets the room.
             val low = maxHeight < 700.dp

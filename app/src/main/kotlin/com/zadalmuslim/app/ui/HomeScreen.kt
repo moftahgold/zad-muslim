@@ -13,10 +13,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,6 +56,7 @@ import com.zadalmuslim.app.data.Words.arabic
 import com.zadalmuslim.core.CivilDate
 import com.zadalmuslim.core.DAY_MS
 import com.zadalmuslim.core.Prayer
+import com.zadalmuslim.core.minuteOfDay
 
 @Composable
 fun HomeScreen(settings: Settings, progress: ProgressState, onBell: (Prayer) -> Unit) {
@@ -75,16 +80,13 @@ fun HomeScreen(settings: Settings, progress: ProgressState, onBell: (Prayer) -> 
     Page(
         title = "الصلاة",
         bottomBar = true,
-        heroHeight = 276.dp,
+        heroHeight = 262.dp,
         header = { scrolled -> HomeHeader(settings, today, if (scrolled) "${shown.arabic} ${left(shownAt - now).first}" else null) },
         actions = {
             NightButton()
             RoundButton(R.drawable.ic_settings, "الإعدادات", { nav.open(Screen.SETTINGS) })
         },
-        hero = {
-            ArchPicture(shown, Modifier.matchParentSize())
-            Countdown(shown, shownAt, now, settings)
-        },
+        hero = { ClockCard(shown, shownAt, now, today, settings) },
     ) {
         section("times") {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -104,15 +106,15 @@ fun HomeScreen(settings: Settings, progress: ProgressState, onBell: (Prayer) -> 
             VerseCard(today)
             Gap(14.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Tile(R.drawable.ic_quran_stand, "ورد القرآن", "${progress.pagesToday.size} من ${progress.goal} صفحات", true, Modifier.weight(1f)) {
+                Tile(R.drawable.ic_quran_stand, "ورد القرآن", "${progress.pagesToday.size} من ${progress.goal} صفحات", Modifier.weight(1f)) {
                     nav.tab(Screen.QURAN)
                 }
-                Tile(R.drawable.ic_beads, "المسبحة", "${progress.tasbih.today} اليوم", false, Modifier.weight(1f)) {
+                Tile(R.drawable.ic_beads, "المسبحة", "${progress.tasbih.today} اليوم", Modifier.weight(1f)) {
                     nav.open(Screen.TASBIH)
                 }
             }
             Gap(8.dp)
-            Tile(R.drawable.ic_star, "متابعتي", "ورد القرآن والأذكار", true, Modifier.fillMaxWidth()) { nav.open(Screen.TRACK) }
+            Tile(R.drawable.ic_star, "متابعتي", "ورد القرآن والأذكار", Modifier.fillMaxWidth()) { nav.open(Screen.TRACK) }
             Gap(8.dp)
             RamadanLink { nav.open(Screen.RAMADAN) }
         }
@@ -142,47 +144,51 @@ private fun left(millis: Long): Pair<String, String> {
     return "${seconds / 3600}:${two(seconds / 60 % 60)}" to two(seconds % 60)
 }
 
+/**
+ * The glass card at the top: the day and the date at the start, the time now large at the end, and under
+ * them, in one line, what is left until the next prayer and when its adhan is.
+ */
 @Composable
-private fun Countdown(prayer: Prayer, at: Long, now: Long, settings: Settings) = BoxWithConstraints(Modifier.padding(top = 72.dp)) {
+private fun ClockCard(prayer: Prayer, at: Long, now: Long, today: CivilDate, settings: Settings) = Box(
+    Modifier.fillMaxWidth().padding(top = 74.dp, start = 14.dp, end = 14.dp),
+) {
+    val zone = settings.home.zone
+    val minute = minuteOfDay(now, zone)
     val (big, small) = left(at - now)
-    // The arch keeps its place at the other side, so on narrow phones the number gives way.
-    val room = maxWidth - 152.dp * artScale(maxWidth.value) - 30.dp
-    val size = (room.value / 3.05f).coerceIn(44f, 74f)
-    Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 14.dp)) {
-        Text("متبقي على ${prayer.arabic}", size = 21.sp, weight = FontWeight.Medium, maxLines = 1)
-        Row(Modifier.clearAndSetSemantics { contentDescription = big }) {
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            val fixed = with(density) { size.dp.toSp() }
-            Text(small, Modifier.alignByBaseline().padding(end = 7.dp), fixed * 0.35f, direction = TextDirection.Ltr, lineHeight = 1.em)
-            Text(big, Modifier.alignByBaseline(), size = fixed, weight = FontWeight.Light, lineHeight = 1.05.em, direction = TextDirection.Ltr, spacing = (-0.04).em, maxLines = 1)
-        }
-        Text(
-            (if (prayer == Prayer.SUNRISE) "الشروق " else "الأذان ") + Words.clock(at, settings.home.zone, settings.clock24),
-            size = 16.sp, weight = FontWeight.Medium,
-        )
-    }
-}
-
-private fun artScale(width: Float): Float = (width / 390f).coerceIn(0.78f, 1.25f)
-
-/** The arch with the mosque, and the sun or moon where it stands at [prayer]. */
-@Composable
-private fun ArchPicture(prayer: Prayer, modifier: Modifier) {
-    val spot by animateOffsetAsState(Art.sky[prayer.ordinal], tween(900), label = "sun")
-    val colors = palette
-    Canvas(modifier.clearAndSetSemantics {}) {
-        val unit = artScale(size.width / density) * density
-        // Stands on the sheet, whatever the height of the status bar.
-        val top = size.height - 256f * unit
-        withTransform({ translate(0f, top); scale(unit, unit, Offset.Zero) }) {
-            drawArch(colors, Art.arch(22f, 72f, 130f, 240f), Art.arch(22f, 72f, 130f, 240f, 6f)) {
-                withTransform({ translate(21f, 38f); scale(0.56f, 0.56f, Offset.Zero) }) {
-                    withTransform({ translate(spot.x, spot.y) }) {
-                        if (prayer == Prayer.ISHA) drawPath(Art.crescent, colors.gold) else drawCircle(colors.gold, 30f, Offset.Zero)
-                    }
-                    drawMosque(colors, Art.windowLight[prayer.ordinal])
+    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(26.dp)).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                Text(Words.weekday(today), size = 17.sp, weight = FontWeight.SemiBold, maxLines = 1)
+                Text(Words.civil(today), size = 14.sp, color = palette.muted, maxLines = 1)
+            }
+            Row(Modifier.clearAndSetSemantics { contentDescription = "الساعة ${Words.clock(minute, settings.clock24)}" }, verticalAlignment = Alignment.Bottom) {
+                // As the time is written in Arabic: the digits, then ص or م at their left.
+                Text(
+                    Words.bareClock(minute, settings.clock24), size = 60.sp.upTo(1.1f), weight = FontWeight.SemiBold, color = palette.accent,
+                    lineHeight = 1.em, direction = TextDirection.Ltr, spacing = (-0.03).em, maxLines = 1,
+                )
+                if (!settings.clock24) {
+                    Text(if (minute < 720) "ص" else "م", Modifier.padding(start = 6.dp, bottom = 12.dp), 17.sp, FontWeight.Medium, palette.muted)
                 }
             }
+        }
+        Gap(12.dp)
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(palette.tint).heightIn(min = 44.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(palette.accent))
+            Text("متبقي على ${prayer.arabic}", size = 14.sp, weight = FontWeight.Medium, maxLines = 1)
+            Text("$big:$small", size = 16.sp, weight = FontWeight.SemiBold, color = palette.accent, direction = TextDirection.Ltr, maxLines = 1)
+            Box(Modifier.weight(1f))
+            // On a narrow phone, or with large text, the time of the adhan gives way; the rows below have it.
+            if (!isTight()) Text(
+                (if (prayer == Prayer.SUNRISE) "الشروق " else "الأذان ") + Words.clock(at, zone, settings.clock24),
+                size = 13.sp, color = palette.muted, maxLines = 1,
+            )
         }
     }
 }
@@ -210,11 +216,12 @@ private val prayerIcons = listOf(
 private fun PrayerRow(
     prayer: Prayer, time: String, chosen: Boolean, past: Boolean, bell: Boolean, onPick: () -> Unit, onBell: () -> Unit,
 ) {
-    val ground by animateColorAsState(if (chosen) palette.button else palette.card, tween(200), label = "row")
-    val color = if (chosen) Color.White else if (past) palette.muted else palette.ink
+    val color = if (chosen) palette.onButton else if (past) palette.muted else palette.ink
     val weight = if (chosen) FontWeight.SemiBold else FontWeight.Normal
+    val shape = RoundedCornerShape(16.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(ground),
+        Modifier.fillMaxWidth().heightIn(min = 50.dp)
+            .then(if (chosen) Modifier.clip(shape).background(Brush.linearGradient(listOf(palette.button, palette.deep))) else Modifier.glass(shape)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -241,7 +248,7 @@ private fun VerseCard(today: CivilDate) {
     val verses = remember(today) { Verses.of(today.epochDay) }
     var i by remember(today) { mutableIntStateOf(0) }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.amberCard).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Row {
             Text("آيات اليوم", Modifier.weight(1f), 14.sp, FontWeight.SemiBold, palette.amber)
@@ -251,6 +258,7 @@ private fun VerseCard(today: CivilDate) {
             verses[i].text, Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
             22.sp, align = TextAlign.Center, lineHeight = 1.95.em, family = AmiriQuran,
         )
+        StarRule()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 Modifier.weight(1f).heightIn(min = 48.dp).pressable("${verses[i].source}، افتحها في المصحف") { nav.open(Screen.QURAN, verses[i].page) },
@@ -260,22 +268,47 @@ private fun VerseCard(today: CivilDate) {
                 Icon(R.drawable.ic_quran_stand, 20.dp, palette.amber)
                 Text(verses[i].source, size = 14.sp, weight = FontWeight.Medium, color = palette.amber)
             }
-            SoftButton("الآية التالية", { i = (i + 1) % verses.size }, size = 14.sp, background = palette.ground, color = palette.amber)
+            SoftButton("الآية التالية", { i = (i + 1) % verses.size }, size = 14.sp, background = palette.tint, color = palette.accent)
         }
     }
 }
 
+/** A line of gold with a small eight pointed star in the middle, between the verse and where it is from. */
 @Composable
-private fun Tile(icon: Int, title: String, about: String, amber: Boolean, modifier: Modifier, onClick: () -> Unit) = Row(
-    modifier.heightIn(min = 86.dp).pressable(onClick = onClick).clip(RoundedCornerShape(14.dp)).background(palette.card)
+private fun StarRule() {
+    val gold = palette.gold
+    Canvas(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(12.dp).clearAndSetSemantics {}) {
+        val c = center
+        val r = 5.dp.toPx()
+        val gap = r * 2.2f
+        val w = size.width * 0.28f
+        drawLine(gold.copy(alpha = 0.55f), Offset(c.x - gap - w, c.y), Offset(c.x - gap, c.y), 1.dp.toPx())
+        drawLine(gold.copy(alpha = 0.55f), Offset(c.x + gap, c.y), Offset(c.x + gap + w, c.y), 1.dp.toPx())
+        val star = Path()
+        for (k in 0 until 16) {
+            val rr = if (k % 2 == 0) r else r * 0.55f
+            val a = Math.PI / 8 * k
+            val x = c.x + rr * kotlin.math.sin(a).toFloat()
+            val y = c.y - rr * kotlin.math.cos(a).toFloat()
+            if (k == 0) star.moveTo(x, y) else star.lineTo(x, y)
+        }
+        star.close()
+        drawPath(star, gold)
+    }
+}
+
+/** The tiles under the times, all in the style of the tasbih: glass, and the icon on a soft chip of the colour. */
+@Composable
+private fun Tile(icon: Int, title: String, about: String, modifier: Modifier, onClick: () -> Unit) = Row(
+    modifier.heightIn(min = 86.dp).pressable(onClick = onClick).glass(RoundedCornerShape(20.dp))
         .padding(horizontal = 14.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     Box(
-        Modifier.size(44.dp).background(if (amber) palette.amberCard else palette.tint, RoundedCornerShape(14.dp)),
+        Modifier.size(44.dp).background(palette.tint, RoundedCornerShape(14.dp)),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, 23.dp, if (amber) palette.amber else palette.accent) }
+    ) { Icon(icon, 23.dp, palette.accent) }
     Column {
         Text(title, size = 15.sp, weight = FontWeight.SemiBold)
         Text(about, size = 13.sp, color = palette.muted)
@@ -284,12 +317,12 @@ private fun Tile(icon: Int, title: String, about: String, amber: Boolean, modifi
 
 @Composable
 fun RamadanLink(onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 68.dp).pressable(onClick = onClick).clip(RoundedCornerShape(14.dp))
-        .background(Color(0xFF113D3E)).padding(horizontal = 14.dp),
+    Modifier.fillMaxWidth().heightIn(min = 68.dp).pressable(onClick = onClick).clip(RoundedCornerShape(20.dp))
+        .background(Brush.linearGradient(listOf(palette.button, palette.deep))).padding(horizontal = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(14.dp),
 ) {
-    Icon(R.drawable.ic_lantern, 30.dp, Color(0xFFFFDDA0))
+    Icon(R.drawable.ic_lantern, 30.dp, palette.onButton)
     Text("إمساكية رمضان", Modifier.weight(1f), 16.sp, FontWeight.Medium, Color.White)
-    Chevron(Color.White)
+    Chevron(palette.onButton)
 }

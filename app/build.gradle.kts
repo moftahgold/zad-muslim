@@ -20,8 +20,8 @@ android {
         applicationId = "com.zadalmuslim.app"
         minSdk = 23
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
         // The app speaks Arabic only, so translations of the libraries are left out.
         androidResources.localeFilters += "ar"
         // Where the pages of the mushaf are, the best source first. To try others: -PmushafSources=http://10.0.2.2:8099

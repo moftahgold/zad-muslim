@@ -133,7 +133,7 @@ internal fun MuezzinPage(muezzin: Muezzin, onClose: () -> Unit, onOther: () -> U
                 Text(muezzin.site, size = 13.sp, color = palette.muted, maxLines = 1)
             }
         }
-        Column(Modifier.fillMaxWidth().background(palette.card).padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().background(palette.ground).background(palette.card).padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
             Text(
                 when {
                     state.file != null -> "ينزل الأذان الآن، ثم يُضاف تلقائيًا."

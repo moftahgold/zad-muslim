@@ -60,6 +60,10 @@ data class Settings(
     val fadeIn: Boolean = true,
     val clock24: Boolean = false,
     val night: Night = Night.SYSTEM,
+    /** The colour of the app, an index of accents in ui/Theme.kt. */
+    val accent: Int = 0,
+    /** The pattern behind the clock and the screens, an index of Patterns.names in ui/Patterns.kt. */
+    val pattern: Int = 0,
     val introDone: Boolean = false,
     /** The install in which the permissions of the phone were gone through. See [Phone.installedAt]. */
     val askedIn: Long = 0,
@@ -191,6 +195,8 @@ class SettingsStore(context: Context) {
             fadeIn = p.getBoolean("fadeIn", true),
             clock24 = p.getBoolean("clock24", false),
             night = Night.entries.getOrElse(p.getInt("night", 0)) { Night.SYSTEM },
+            accent = p.getInt("accent", 0).coerceIn(0, ACCENTS - 1),
+            pattern = p.getInt("pattern", 0).coerceIn(0, PATTERNS - 1),
             introDone = p.getBoolean("introDone", false),
             askedIn = p.getString("askedIn", null)?.toLongOrNull() ?: 0,
         )
@@ -230,6 +236,8 @@ class SettingsStore(context: Context) {
         putBoolean("fadeIn", s.fadeIn)
         putBoolean("clock24", s.clock24)
         putInt("night", s.night.ordinal)
+        putInt("accent", s.accent)
+        putInt("pattern", s.pattern)
         putBoolean("introDone", s.introDone)
         putString("askedIn", s.askedIn.toString())
     }
@@ -246,6 +254,10 @@ class SettingsStore(context: Context) {
     private fun SharedPreferences.numbers(key: String, default: List<Int>): List<Int> =
         getString(key, null)?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == default.size } ?: default
 }
+
+/** How many colours and patterns the app offers. The look itself is in ui/Theme.kt and ui/Patterns.kt. */
+const val ACCENTS = 8
+const val PATTERNS = 6
 
 /** Storage that can be read before the first unlock after a restart. Android 6 has no such thing and no need of it. */
 fun Context.deviceProtected(): Context =

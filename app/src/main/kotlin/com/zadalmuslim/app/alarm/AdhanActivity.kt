@@ -43,7 +43,7 @@ class AdhanActivity : ComponentActivity() {
             val settings by zad.settings.flow.collectAsStateWithLifecycle()
             val state by AdhanService.flow.collectAsStateWithLifecycle()
             val shown = event ?: return@setContent
-            ZadTheme(isNight(settings.night)) {
+            ZadTheme(isNight(settings.night), settings.accent, settings.pattern) {
                 AdhanScreen(
                     event = shown,
                     state = state?.takeIf { it.event.id == shown.id },

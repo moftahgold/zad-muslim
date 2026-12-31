@@ -77,7 +77,7 @@ fun ZadRoot(request: String?, onRequestDone: () -> Unit, adhan: Uri? = null, onA
             }
         }
     }
-    ZadTheme(dark) {
+    ZadTheme(dark, settings.accent, settings.pattern) {
         if (!settings.introDone) {
             Box(Modifier.fillMaxSize().background(palette.ground).imePadding()) { IntroScreen(settings) }
             return@ZadTheme
@@ -108,7 +108,7 @@ fun ZadRoot(request: String?, onRequestDone: () -> Unit, adhan: Uri? = null, onA
         CompositionLocalProvider(LocalNav provides nav) {
             // The mushaf keeps its size under a keyboard. Only the sheet over it moves up.
             val room = if (nav.now.first == Screen.QURAN) Modifier else Modifier.imePadding()
-            Column(Modifier.fillMaxSize().background(palette.ground).then(room)) {
+            Backdrop(Modifier.fillMaxSize(), pattern = false) { Column(Modifier.fillMaxSize().then(room)) {
                 val saved = rememberSaveableStateHolder()
                 AnimatedContent(
                     nav.now, Modifier.weight(1f),
@@ -118,7 +118,7 @@ fun ZadRoot(request: String?, onRequestDone: () -> Unit, adhan: Uri? = null, onA
                     saved.SaveableStateProvider("$screen $argument") { Box(Modifier.fillMaxSize()) { Show(screen, argument, settings, adhan, onAdhanDone) } }
                 }
                 if (nav.now.first in TABS && !isTyping()) BottomBar(nav.now.first, nav::tab)
-            }
+            } }
         }
     }
 }

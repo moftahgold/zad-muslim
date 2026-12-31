@@ -228,7 +228,7 @@ fun ReaderScreen(chapterIndex: Int, progress: ProgressState) {
     }
 
     Column(Modifier.fillMaxSize().background(palette.ground)) {
-        Column(Modifier.fillMaxWidth().background(palette.card).statusBarsPadding().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
+        Column(Modifier.fillMaxWidth().background(palette.ground).background(palette.card).statusBarsPadding().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RoundButton(R.drawable.ic_chevron_right, "رجوع إلى الأذكار", nav::back, background = palette.ground)
                 Heading(chapter.title, Modifier.weight(1f), 18.sp)
@@ -292,7 +292,7 @@ fun ReaderScreen(chapterIndex: Int, progress: ProgressState) {
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().background(palette.nav)) {
+        Column(Modifier.fillMaxWidth().background(palette.ground).background(palette.nav)) {
             Line()
             Row(
                 Modifier.fillMaxWidth().padding(WindowInsets.navigationBars.asPaddingValues()).padding(horizontal = 16.dp, vertical = 12.dp),

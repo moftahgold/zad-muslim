@@ -26,7 +26,11 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.ColorUtils
+import com.zadalmuslim.app.ui.accents
 import com.zadalmuslim.app.MainActivity
 import com.zadalmuslim.app.R
 import com.zadalmuslim.app.data.Adhkar
@@ -138,30 +142,33 @@ internal class Bubble(
     private val plexBold = ResourcesCompat.getFont(context, R.font.plex_semibold) ?: Typeface.DEFAULT_BOLD
     private val naskh = ResourcesCompat.getFont(context, R.font.naskh) ?: Typeface.DEFAULT
 
+    // The colour that the reader chose for the app, so that the bubble looks like the app it comes from.
+    private val chosen = accents.getOrElse(context.zad.settings.current.accent) { accents[0] }
+    private val PETROL = chosen.color.toArgb()
+    private val DEEP = lerp(chosen.color, androidx.compose.ui.graphics.Color.Black, 0.28f).toArgb()
+    private val TINT = ColorUtils.setAlphaComponent(PETROL, 0x1C)
+    private val morning = (content as? Reminder.Content.Reading)?.morning
+
     private val button = ImageView(context).apply {
         setImageResource(R.drawable.ic_beads)
         imageTintList = ColorStateList.valueOf(Color.WHITE)
-        setPadding(dp(17), dp(17), dp(17), dp(17))
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(PETROL)
-            setStroke(dp(3), GOLD_LIGHT)
-        }
+        setPadding(dp(19), dp(19), dp(19), dp(19))
+        background = BubbleFace(PETROL, DEEP, morning, density)
+        elevation = dp(6).toFloat()
         contentDescription = "${content.title}، اضغط لتفتحها، واسحبها إلى الأسفل لتخفيها"
     }
     private val label = text(14f, plexBold, PETROL).apply {
-        setPadding(dp(14), dp(9), dp(14), dp(9))
-        background = card(dp(12).toFloat())
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        background = card(dp(18).toFloat())
+        elevation = dp(4).toFloat()
         maxWidth = dp(220)
         maxLines = 2
     }
-    private val bin = text(15f, plexBold, Color.WHITE).apply {
+    private val bin = text(15f, plexBold, PETROL).apply {
         text = "اترك الفقاعة هنا لتخفيها"
         gravity = Gravity.CENTER
-        background = GradientDrawable().apply {
-            cornerRadius = dp(28).toFloat()
-            setColor(PETROL)
-        }
+        background = card(dp(28).toFloat())
+        elevation = dp(4).toFloat()
         setPadding(dp(24), dp(16), dp(24), dp(16))
     }
     private var panel: View? = null
@@ -233,10 +240,13 @@ internal class Bubble(
         fun next() = counts().let { c -> chapter.items.indices.firstOrNull { c[it] < chapter.items[it].times } }
 
         val place = text(14f, plex, MUTED)
+        val bar = Bar(context, PETROL, TINT)
         val dhikr = body("")
         val done = action("", main = true) {}
         fun draw() {
             val i = next()
+            bar.part = counts().withIndex().sumOf { (k, c) -> minOf(c, chapter.items[k].times) }.toFloat() /
+                chapter.items.sumOf { it.times }.coerceAtLeast(1)
             if (i == null) {
                 place.text = ""
                 dhikr.text = "أتممت ${chapter.title}، تقبّل الله منك"
@@ -262,6 +272,7 @@ internal class Bubble(
             openApp(if (content.morning) MainActivity.OPEN_MORNING else MainActivity.OPEN_EVENING)
         }
         return panel(content.title, place) {
+            addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6)).apply { topMargin = dp(4) })
             addView(
                 object : android.widget.ScrollView(context) {
                     override fun onMeasure(widthSpec: Int, heightSpec: Int) = super.onMeasure(
@@ -277,9 +288,9 @@ internal class Bubble(
     private fun panel(title: String, note: Any, fill: LinearLayout.() -> Unit): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         layoutDirection = View.LAYOUT_DIRECTION_RTL
-        background = card(dp(14).toFloat())
-        elevation = dp(8).toFloat()
-        setPadding(dp(16), dp(12), dp(16), dp(16))
+        background = PanelGround(dp(22).toFloat(), PETROL, density)
+        elevation = dp(10).toFloat()
+        setPadding(dp(18), dp(14), dp(18), dp(18))
         addView(
             LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -292,7 +303,7 @@ internal class Bubble(
                         setImageResource(R.drawable.ic_close)
                         imageTintList = ColorStateList.valueOf(INK)
                         setPadding(dp(13), dp(13), dp(13), dp(13))
-                        background = pressable(SAND, dp(24).toFloat())
+                        background = pressable(TINT, dp(24).toFloat())
                         contentDescription = "أغلق"
                         setOnClickListener { onClose() }
                     },
@@ -320,7 +331,19 @@ internal class Bubble(
         text(16f, if (main) plexBold else plex, if (main) GOLD_LIGHT else PETROL).apply {
             text = name
             gravity = Gravity.CENTER
-            background = pressable(if (main) PETROL else SAND, dp(12).toFloat())
+            background = if (main) {
+                RippleDrawable(
+                    ColorStateList.valueOf(0x33FFFFFF),
+                    GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(PETROL, DEEP)).apply { cornerRadius = dp(16).toFloat() },
+                    null,
+                )
+            } else {
+                RippleDrawable(
+                    ColorStateList.valueOf(0x22000000),
+                    GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(TINT); setStroke(dp(1), ColorUtils.setAlphaComponent(PETROL, 0x33)) },
+                    null,
+                )
+            }
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
@@ -428,10 +451,10 @@ internal class Bubble(
         if (view.isAttachedToWindow || view.parent != null) windows.removeViewImmediate(view)
     }
 
-    private fun card(radius: Float) = GradientDrawable().apply {
+    /** Glass on whatever lies under the bubble: almost white, with a bright rim. */
+    private fun card(radius: Float) = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xF7FFFFFF.toInt(), 0xEDF6F8F7.toInt())).apply {
         cornerRadius = radius
-        setColor(Color.WHITE)
-        setStroke(1, LINE)
+        setStroke(dp(1), LINE)
     }
 
     private fun pressable(color: Int, radius: Float) = RippleDrawable(
@@ -451,11 +474,9 @@ internal class Bubble(
         const val LABEL_MS = 7_000L
         const val SHORT_MS = 2 * MINUTE_MS
         const val READING_MS = 45 * MINUTE_MS
-        val PETROL = Color.parseColor("#113D3E")
-        val GOLD_LIGHT = Color.parseColor("#EBCB8B")
-        val SAND = Color.parseColor("#F1EDE4")
+        val GOLD_LIGHT = Color.parseColor("#F6DFA6")
         val INK = Color.parseColor("#16302A")
         val MUTED = Color.parseColor("#56635D")
-        val LINE = Color.parseColor("#E3DCCD")
+        val LINE = Color.parseColor("#E6ECEA")
     }
 }

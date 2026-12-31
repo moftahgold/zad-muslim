@@ -3,6 +3,7 @@
     <color name="ground">#FBFAF6</color>
     <color name="petrol">#113D3E</color>
     <color name="gold">#C3A05E</color>
+    <color name="emerald">#0E5A52</color>
 
     <style name="Theme.Zad" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
@@ -10,5 +11,10 @@
         <item name="android:colorAccent">@color/petrol</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Only while the app opens. MainActivity puts Theme.Zad back before it draws anything. -->
+    <style name="Theme.Zad.Launch">
+        <item name="android:windowBackground">@drawable/splash</item>
     </style>
 </resources>

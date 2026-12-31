@@ -4,6 +4,9 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,6 +25,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -73,23 +79,28 @@ private val tabs = listOf(
     Tab(Screen.MOSQUES, "المساجد", R.drawable.ic_mosque),
 )
 
+/** A capsule of glass that floats over the ground, with a soft pill of the colour under the open tab. */
 @Composable
-fun BottomBar(current: Screen, onOpen: (Screen) -> Unit) = Column(Modifier.background(palette.nav)) {
-    Line()
+fun BottomBar(current: Screen, onOpen: (Screen) -> Unit) = Box(
+    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp),
+    contentAlignment = Alignment.Center,
+) {
     Row(
-        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 8.dp, vertical = 8.dp).selectableGroup(),
+        Modifier.widthIn(max = CONTENT_WIDTH).fillMaxWidth().shadow(8.dp, RoundedCornerShape(28.dp), ambientColor = palette.accent.copy(alpha = 0.3f), spotColor = palette.accent.copy(alpha = 0.3f))
+            .background(palette.ground, RoundedCornerShape(28.dp)).glass(RoundedCornerShape(28.dp))
+            .padding(horizontal = 6.dp, vertical = 6.dp).selectableGroup(),
     ) {
         for (tab in tabs) {
             val on = tab.screen == current
             val color = if (on) palette.accent else palette.muted
             Column(
-                Modifier.weight(1f).heightIn(min = 54.dp)
+                Modifier.weight(1f).heightIn(min = 54.dp).clip(RoundedCornerShape(22.dp)).background(if (on) palette.tint else Color.Transparent)
                     .selectable(on, remember { MutableInteractionSource() }, null, role = Role.Tab) { onOpen(tab.screen) },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
             ) {
-                Icon(tab.icon, 24.dp, color)
-                Text(tab.name, size = 12.5.sp.upTo(1.25f), weight = if (on) FontWeight.Bold else FontWeight.Normal, color = color, maxLines = 1)
+                Icon(tab.icon, 23.dp, color)
+                Text(tab.name, size = 12.sp.upTo(1.25f), weight = if (on) FontWeight.Bold else FontWeight.Normal, color = color, maxLines = 1)
             }
         }
     }

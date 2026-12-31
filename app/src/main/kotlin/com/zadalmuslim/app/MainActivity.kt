@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
     private var adhan by mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The emerald opening screen is only for the moment the app starts.
+        setTheme(R.style.Theme_Zad)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) take(intent)

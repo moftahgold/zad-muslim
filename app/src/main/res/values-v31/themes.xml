@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- From Android 12 the system draws the opening screen itself: the icon on a round, on this colour. -->
+    <style name="Theme.Zad.Launch">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:windowSplashScreenBackground">@color/emerald</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_front</item>
+    </style>
+</resources>

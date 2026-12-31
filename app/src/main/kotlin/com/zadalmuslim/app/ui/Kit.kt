@@ -8,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -69,6 +70,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -233,7 +235,7 @@ fun RoundButton(
 @Composable
 fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, height: Dp = 56.dp, size: TextUnit = 17.sp) = Box(
     modifier.heightIn(min = height).pressable(onClick = onClick).clip(RoundedCornerShape(14.dp))
-        .background(palette.button).padding(horizontal = 18.dp, vertical = 8.dp),
+        .background(Brush.linearGradient(listOf(palette.button, palette.deep))).padding(horizontal = 18.dp, vertical = 8.dp),
     contentAlignment = Alignment.Center,
 ) { Text(text, size = size, weight = FontWeight.SemiBold, color = palette.onButton, align = TextAlign.Center) }
 
@@ -248,16 +250,57 @@ fun SoftButton(
     color: Color = palette.accent,
     enabled: Boolean = true,
 ) = Box(
-    modifier.heightIn(min = height).pressable(enabled = enabled, onClick = onClick).clip(RoundedCornerShape(12.dp))
-        .background(background).padding(horizontal = 14.dp, vertical = 6.dp),
+    modifier.heightIn(min = height).pressable(enabled = enabled, onClick = onClick)
+        .then(if (background == palette.card) Modifier.glass(RoundedCornerShape(12.dp)) else Modifier.clip(RoundedCornerShape(12.dp)).background(background))
+        .padding(horizontal = 14.dp, vertical = 6.dp),
     contentAlignment = Alignment.Center,
 ) { Text(text, size = size, weight = FontWeight.Medium, color = color, align = TextAlign.Center) }
 
 @Composable
 fun Card(modifier: Modifier = Modifier, color: Color = palette.card, content: @Composable ColumnScope.() -> Unit) = Column(
-    modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(color).padding(horizontal = 16.dp, vertical = 2.dp),
+    modifier.fillMaxWidth()
+        .then(if (color == palette.card) Modifier.glass(RoundedCornerShape(18.dp)) else Modifier.clip(RoundedCornerShape(18.dp)).background(color))
+        .padding(horizontal = 16.dp, vertical = 2.dp),
     content = content,
 )
+
+/**
+ * Glass, as in the approved design: a light fill that runs from one corner to the other, a bright rim that
+ * fades towards the bottom, and the soft lights of [Backdrop] shining through. No blur, so that it works on
+ * every phone the app runs on.
+ */
+@Composable
+fun Modifier.glass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
+    val colors = palette
+    return this
+        .clip(shape)
+        .background(Brush.linearGradient(listOf(colors.glassTop, colors.glassBottom)), shape)
+        .border(1.dp, Brush.verticalGradient(listOf(colors.glassEdge, colors.glassEdge.copy(alpha = colors.glassEdge.alpha * 0.35f))), shape)
+}
+
+/** The ground of every screen: its colour, the soft lights that the glass lets through, and the pattern fading down. */
+@Composable
+fun Backdrop(modifier: Modifier = Modifier, pattern: Boolean = true, ground: Boolean = true, content: @Composable BoxScope.() -> Unit) {
+    val colors = palette
+    Box(if (ground) modifier.background(colors.ground).drawBehind { drawGlows(colors) } else modifier) {
+        if (pattern) Box(Modifier.matchParentSize().girih(fadeDown = true, reach = 0.55f))
+        content()
+    }
+}
+
+/** Where the lights stand, as parts of the width and height, and how wide each one is. */
+private val glowSpots = listOf(
+    Triple(0.86f, 0.06f, 0.62f), Triple(0.12f, 0.20f, 0.55f), Triple(0.92f, 0.48f, 0.58f), Triple(0.08f, 0.72f, 0.60f), Triple(0.70f, 0.94f, 0.50f),
+)
+
+internal fun DrawScope.drawGlows(colors: Palette) {
+    colors.glows.forEachIndexed { i, color ->
+        val (x, y, r) = glowSpots[i % glowSpots.size]
+        val center = Offset(size.width * x, size.height * y)
+        val radius = size.width * r
+        drawCircle(Brush.radialGradient(listOf(color.copy(alpha = color.alpha * if (colors.dark) 0.55f else 0.75f), Color.Transparent), center, radius), radius, center)
+    }
+}
 
 @Composable
 fun Line() = Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
@@ -296,8 +339,8 @@ fun SettingRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (icon != null) {
-            Box(Modifier.size(42.dp).background(palette.ground, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon, 21.dp, if (amber) palette.amber else palette.accent)
+            Box(Modifier.size(42.dp).background(palette.tint, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                Icon(icon, 21.dp, palette.accent)
             }
         }
         Column(Modifier.weight(1f)) {
@@ -322,7 +365,7 @@ fun Stepper(value: String, less: String, more: String, onLess: (() -> Unit)?, on
 
 @Composable
 fun StepButton(@DrawableRes icon: Int, label: String, onClick: (() -> Unit)?, shape: Shape = RoundedCornerShape(14.dp)) = RoundButton(
-    icon, label, onClick ?: {}, background = palette.ground, color = palette.accent, shape = shape, iconSize = 18.dp, enabled = onClick != null,
+    icon, label, onClick ?: {}, background = palette.tint, color = palette.accent, shape = shape, iconSize = 18.dp, enabled = onClick != null,
 )
 
 /** Choices side by side, with a thumb that slides to the chosen one. */
@@ -335,10 +378,17 @@ fun Switcher(
     background: Color = palette.pill,
     thumb: Color = palette.button,
     onThumb: Color = palette.onButton,
-) = BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(background).padding(4.dp)) {
+) = BoxWithConstraints(
+    modifier.fillMaxWidth()
+        .then(if (background == palette.pill) Modifier.glass(RoundedCornerShape(16.dp)) else Modifier.clip(RoundedCornerShape(16.dp)).background(background))
+        .padding(4.dp),
+) {
     val step = (maxWidth + 4.dp) / names.size
     val x by animateDpAsState(step * chosen, spring(dampingRatio = 0.8f, stiffness = 380f), label = "thumb")
-    Box(Modifier.offset(x = x).width(step - 4.dp).height(48.dp).clip(RoundedCornerShape(12.dp)).background(thumb))
+    Box(
+        Modifier.offset(x = x).width(step - 4.dp).height(48.dp).clip(RoundedCornerShape(12.dp))
+            .background(if (thumb == palette.button) Brush.linearGradient(listOf(palette.button, palette.deep)) else SolidColor(thumb)),
+    )
     Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(4.dp)) {
         names.forEachIndexed { i, name ->
             Box(
@@ -364,16 +414,19 @@ fun Chips(names: List<String>, chosen: Int, onChoose: (Int) -> Unit, modifier: M
         items(names.size) { i ->
             val on = i == chosen
             Box(
-                Modifier.height(48.dp).clip(RoundedCornerShape(12.dp)).background(if (on) palette.button else palette.card)
+                Modifier.height(48.dp)
+                    .then(if (on) Modifier.clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(palette.button, palette.deep))) else Modifier.glass(RoundedCornerShape(14.dp)))
                     .selectable(on, role = Role.Tab) { onChoose(i) }.padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(names[i], weight = FontWeight.Medium, color = if (on) Color.White else palette.ink, maxLines = 1) }
+            ) { Text(names[i], weight = FontWeight.Medium, color = if (on) palette.onButton else palette.ink, maxLines = 1) }
         }
     }
 
 @Composable
 fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, background: Color = palette.card) = Row(
-    modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(background).padding(horizontal = 16.dp),
+    modifier.fillMaxWidth().heightIn(min = 52.dp)
+        .then(if (background == palette.card) Modifier.glass(RoundedCornerShape(16.dp)) else Modifier.clip(RoundedCornerShape(16.dp)).background(background))
+        .padding(horizontal = 16.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
 ) {
@@ -444,27 +497,33 @@ fun ProgressLine(part: Float, modifier: Modifier = Modifier, color: Color = pale
     }
 }
 
-/** The pattern of twelve pointed stars behind the top of each screen. It fades towards one side. */
+/**
+ * The pattern that the reader chose, in soft gold, repeated across. It fades towards one side, or downwards
+ * over the top [reach] of the height, so that it never stands behind what is to be read.
+ */
 @Composable
-fun Modifier.girih(fadeDown: Boolean = false): Modifier {
+fun Modifier.girih(fadeDown: Boolean = false, reach: Float = 1f): Modifier {
     val color = palette.pattern
+    val kind = LocalPattern.current
     return this.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen, clip = true).drawWithCache {
         val unit = 1.dp.toPx()
-        val tileW = Art.GIRIH_WIDTH * unit
-        val tileH = Art.GIRIH_HEIGHT * unit
+        val tile = Patterns.tile(kind)
+        val tileW = tile.width * unit
+        val tileH = tile.height * unit
         val fade = if (fadeDown) {
-            Brush.verticalGradient(listOf(Color.Transparent, Color.Black))
+            Brush.verticalGradient(0f to Color.Black, reach * 0.35f to Color.Black, reach to Color.Transparent, endY = size.height)
         } else {
             Brush.horizontalGradient(listOf(Color.Black, Color.Black.copy(alpha = 0.12f)))
         }
-        val stroke = Stroke(0.9f)
+        val stroke = Stroke(1f)
+        val until = if (fadeDown) size.height * reach else size.height
         onDrawBehind {
             var x = 0f
             while (x < size.width) {
                 var y = 0f
-                while (y < size.height) {
+                while (y < until) {
                     withTransform({ translate(x, y); scale(unit, unit, Offset.Zero) }) {
-                        drawPath(Art.girih, color, alpha = 0.5f, style = stroke)
+                        drawPath(tile.path, color, style = stroke)
                     }
                     y += tileH
                 }
@@ -497,27 +556,24 @@ fun Page(
     val scrolled by remember(state) {
         derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 24 }
     }
-    Column(Modifier.fillMaxSize().background(palette.ground)) {
+    // Over the main screens the ground lies under the bar too, so it is drawn once for both. See Root.
+    Backdrop(Modifier.fillMaxSize(), ground = !bottomBar) { Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = bottom + 20.dp)) {
                 item(key = "hero", contentType = "hero") {
                     // Grows when the text of the phone is large. Pictures in it use matchParentSize.
-                    Box(Modifier.fillMaxWidth().heightIn(min = heroHeight + top).clipToBounds().background(palette.sky)) {
-                        Box(Modifier.matchParentSize().girih())
+                    // The pattern and the lights lie behind the whole screen, so the top needs no ground of its own.
+                    Box(Modifier.fillMaxWidth().heightIn(min = heroHeight + top).clipToBounds()) {
                         Box(
                             Modifier.align(Alignment.TopCenter).widthIn(max = CONTENT_WIDTH).fillMaxWidth()
-                                .heightIn(min = heroHeight + top).padding(top = top, bottom = 20.dp),
+                                .heightIn(min = heroHeight + top).padding(top = top, bottom = 14.dp),
                             content = hero,
-                        )
-                        Box(
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(20.dp)
-                                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(palette.ground),
                         )
                     }
                 }
                 content()
             }
-            val bar by animateColorAsState(if (scrolled) palette.sky else palette.sky.copy(alpha = 0f), tween(180), label = "bar")
+            val bar by animateColorAsState(if (scrolled) palette.ground.copy(alpha = 0.94f) else palette.ground.copy(alpha = 0f), tween(180), label = "bar")
             Row(
                 Modifier.fillMaxWidth().background(bar).padding(top = top).height(72.dp).padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -536,12 +592,12 @@ fun Page(
         if (footer != null && !isTyping()) {
             Line()
             Column(
-                Modifier.fillMaxWidth().background(palette.nav)
+                Modifier.fillMaxWidth().background(palette.ground).background(palette.nav)
                     .padding(WindowInsets.navigationBars.asPaddingValues()).padding(horizontal = 16.dp, vertical = 12.dp),
                 content = footer,
             )
         }
-    }
+    } }
 }
 
 /** One part of a [Page], with the margins of the design and in the middle of wide screens. */
