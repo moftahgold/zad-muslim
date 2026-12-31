@@ -9,7 +9,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # Write only to keep the newest APKs on the apk branch, where a phone can fetch them without the zip of an artifact.
+  contents: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -75,3 +76,18 @@ jobs:
           name: zad-almuslim-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # The newest APKs as plain files on their own branch, replaced on every build of main.
+      - name: Keep the APKs on the apk branch
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/apk"
+          cp app/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/apk/zad-almuslim-debug.apk"
+          cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/apk/zad-almuslim-release.apk"
+          cd "$RUNNER_TEMP/apk"
+          git init -q -b apk
+          git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "APKs of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:$TOKEN@github.com/${{ github.repository }}" apk
