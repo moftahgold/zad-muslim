@@ -72,6 +72,7 @@ class MushafPages internal constructor(
     private val sources: List<String>,
     private val memory: Memory,
     private val pause: Long = 2_000,
+    bundled: Boolean = false,
 ) {
     /** Keeps which juz are wanted while the app is closed. */
     interface Memory {
@@ -88,6 +89,16 @@ class MushafPages internal constructor(
     }
 
     private val table = Table(asset("mushaf/$name.bin").use { it.readBytes() })
+
+    /** The whole mushaf when it comes with the app. Then nothing is fetched. */
+    private val bundle: MushafBundle? = if (!bundled) null else try {
+        MushafBundle { asset("mushaf/$name.pack") }.takeIf { it.pages == Surahs.PAGES }
+    } catch (_: IOException) {
+        null
+    }
+
+    /** Whether every page came with the app. */
+    val isBundled: Boolean get() = bundle != null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     private var worker: Job? = null
@@ -99,12 +110,17 @@ class MushafPages internal constructor(
     @Volatile
     private var best = 0
 
-    private val state = MutableStateFlow(Shelf(there(), memory.wanted))
+    private val state = MutableStateFlow(Shelf(there(), if (bundle != null) emptySet() else memory.wanted))
     val shelf: StateFlow<Shelf> get() = state
 
     init {
         // Pages that were being written when the phone went off.
         folder.listFiles { file -> pageOf(file) == null }?.forEach { it.delete() }
+        // Pages fetched before the whole mushaf came with the app only take room now.
+        if (bundle != null) {
+            memory.wanted = emptySet()
+            scope.launch { synchronized(files) { folder.listFiles()?.forEach { it.delete() } } }
+        }
     }
 
     val isQalun: Boolean get() = name == "qalun"
@@ -121,7 +137,7 @@ class MushafPages internal constructor(
         (1..Surahs.PAGES).sumOf { if (shelf.has(it) || shelf.wanted.isNotEmpty() && juzOf(it) !in shelf.wanted) 0L else table.size(it..it) }
 
     /** The room that the pages take on the phone, apart from those that came with the app. */
-    fun taken(shelf: Shelf): Long = (INSIDE + 1..Surahs.PAGES).sumOf { if (shelf.has(it)) table.size(it..it) else 0L }
+    fun taken(shelf: Shelf): Long = if (bundle != null) 0L else (INSIDE + 1..Surahs.PAGES).sumOf { if (shelf.has(it)) table.size(it..it) else 0L }
 
     /** Fetches a page that is not there yet. Null when the page is there now. */
     suspend fun bring(page: Int): Trouble? {
@@ -137,6 +153,14 @@ class MushafPages internal constructor(
 
     /** Null when the page is not on the phone. Reads from storage, so call it away from the main thread. */
     fun page(number: Int, tajweed: Boolean = false): MushafPage? {
+        bundle?.let { inside ->
+            val raw = try {
+                inside.page(number)
+            } catch (_: IOException) {
+                null
+            }
+            if (raw != null) return MushafPage.read(number, raw, tajweed && hasTajweed)
+        }
         val packed = try {
             if (number <= INSIDE) inside(number) else file(number).readBytes()
         } catch (_: IOException) {
@@ -316,6 +340,10 @@ class MushafPages internal constructor(
     private fun pageOf(file: File): Int? = file.name.removeSuffix(".zad").toIntOrNull()
 
     private fun there() = BitSet(Surahs.PAGES + 1).apply {
+        if (bundle != null) {
+            set(1, Surahs.PAGES + 1)
+            return@apply
+        }
         set(1, INSIDE + 1)
         // A phone that went off while it wrote can have left a file without its content.
         for (file in folder.listFiles().orEmpty()) pageOf(file)?.let { if (it in 1..Surahs.PAGES && file.length() == table.size(it..it)) set(it) }
@@ -357,7 +385,10 @@ class MushafPages internal constructor(
             val app = context.applicationContext
             val name = if (qalun) "qalun" else "hafs"
             // Up to 65 MB, which must not fill the room that a phone has for backups.
-            MushafPages(name, File(app.noBackupFilesDir, "mushaf-$EDITION/$name"), app.assets::open, BuildConfig.MUSHAF_SOURCES.split(' '), Notes(app, name))
+            MushafPages(
+                name, File(app.noBackupFilesDir, "mushaf-$EDITION/$name"), app.assets::open, BuildConfig.MUSHAF_SOURCES.split(' '), Notes(app, name),
+                bundled = true,
+            )
         }
 
         @Synchronized

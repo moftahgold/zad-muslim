@@ -92,7 +92,7 @@ private enum class Question { NONE, COST, DELETE }
 internal fun WholeMushaf(pages: MushafPages, modifier: Modifier = Modifier, asksCost: Boolean = false) {
     val context = LocalContext.current
     val shelf by pages.shelf.collectAsState()
-    var question by remember(pages) { mutableStateOf(if (asksCost) Question.COST else Question.NONE) }
+    var question by remember(pages) { mutableStateOf(if (asksCost && !pages.isBundled) Question.COST else Question.NONE) }
     val isComing = shelf.wanted.isNotEmpty()
     // A juz that was asked for in the meantime answers it.
     LaunchedEffect(isComing) { if (isComing && question == Question.COST) question = Question.NONE }

@@ -67,6 +67,8 @@ android {
     androidResources {
         // Read straight from the installed app, page by page, so it must not be compressed.
         noCompress += "mus"
+        // The whole mushaf, packed already. Read juz by juz from the installed app.
+        noCompress += "pack"
     }
 
     testOptions {
@@ -94,6 +96,7 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.animation)
+    implementation(libs.xz)
 
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(platform(libs.compose.bom))
