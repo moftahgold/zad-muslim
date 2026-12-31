@@ -79,7 +79,7 @@ object Patterns {
     }, t, t)
 
     /** Six fold suns in hexagons. Twelve soft points, so that it never reads as two triangles. */
-    private fun hexagonal(t: Float): Tile {
+    private fun hexagonal(t: Float): PatternTile {
         val w = t * 0.9f
         val h = w * sqrt(3f)
         return PatternTile(Path().apply {
