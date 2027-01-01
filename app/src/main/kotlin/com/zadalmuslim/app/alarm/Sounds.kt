@@ -10,77 +10,68 @@ import com.zadalmuslim.app.zad
 import com.zadalmuslim.core.Prayer
 import java.io.IOException
 
-/** What can sound at prayer time: what comes with the app, and the recordings the user adds. */
+/**
+ * What sounds at prayer time: the adhans of a few well known muezzins. Whoever is chosen calls every prayer,
+ * and at Fajr with his own Fajr adhan, which has «الصلاة خير من النوم».
+ */
 object Sounds {
-    /**
-     * [fajr] is the recording that takes its place at Fajr, whose adhan has words of its own.
-     * It is null for a tone, which suits every prayer, and for a Fajr adhan, which suits only Fajr.
-     */
-    class Builtin(val id: String, val name: String, val about: String, @param:RawRes val file: Int, val fajr: String? = null)
+    /** [fajr] is the Fajr adhan of the same muezzin, or null until the app has one; then [FALLBACK_FAJR] stands in. */
+    class Builtin(val id: String, val name: String, val about: String, @param:RawRes val file: Int, @param:RawRes val fajr: Int? = null)
 
-    private const val FAJR = "fajr_khalaf"
+    /** The only Fajr adhan the app has for now, until each muezzin has his own. */
+    private const val FALLBACK_FAJR = "fajr_khalaf"
 
+    /** In the order the user asked for. Abdul Basit, Makkah and Madinah join once the app has their recordings. */
     private val adhans = listOf(
-        Builtin("adhan_khalaf", "أحمد خلف", "أداء هادئ، 2:21", R.raw.adhan_khalaf, FAJR),
-        Builtin("adhan_khalaf_2", "أحمد خلف، تسجيل ثانٍ", "أداء أقصر، 1:27", R.raw.adhan_khalaf_2, FAJR),
-        Builtin("adhan_azeez", "عاقب عزيز", "1:25", R.raw.adhan_azeez, FAJR),
-        Builtin("adhan_nafees", "أحمد النفيس", "3:22", R.raw.adhan_nafees, FAJR),
-        Builtin("adhan_alafasy_1", "مشاري العفاسي", "3:33", R.raw.adhan_alafasy_1, FAJR),
-        Builtin("adhan_alafasy_2", "مشاري العفاسي، تسجيل ثانٍ", "3:56", R.raw.adhan_alafasy_2, FAJR),
-        Builtin("adhan_alafasy_3", "مشاري العفاسي، تسجيل ثالث", "4:12", R.raw.adhan_alafasy_3, FAJR),
-        Builtin("adhan_zahrani", "منصور الزهراني", "2:11", R.raw.adhan_zahrani, FAJR),
-        Builtin("adhan_ozcan", "مصطفى أوزجان", "3:51", R.raw.adhan_ozcan, FAJR),
+        Builtin("adhan_zahrani", "منصور الزهراني", "2:11", R.raw.adhan_zahrani),
+        Builtin("adhan_alafasy_1", "مشاري العفاسي", "3:33", R.raw.adhan_alafasy_1),
+        Builtin("adhan_nafees", "أحمد النفيس", "3:22", R.raw.adhan_nafees),
     )
-    private val fajrAdhans = listOf(
-        Builtin(FAJR, "أحمد خلف، أذان الفجر", "فيه «الصلاة خير من النوم»، 1:39", R.raw.fajr_khalaf),
-    )
-    private val tones = listOf(
-        Builtin("tone_soft", "نغمة هادئة", "نغمات متباعدة تعلو بلطف", R.raw.tone_calm),
-        Builtin("tone_clear", "نغمة واضحة", "نغمة أعلى لمن يبتعد عن هاتفه", R.raw.tone_clear),
-    )
+    private val fallbackFajr = Builtin(FALLBACK_FAJR, "أذان الفجر", "فيه «الصلاة خير من النوم»", R.raw.fajr_khalaf)
 
-    /** What the user can choose for Fajr, or for the other prayers. */
-    fun builtin(fajr: Boolean): List<Builtin> = (if (fajr) fajrAdhans else adhans) + tones
+    /** The muezzins the user can choose from. [fajr] is kept for the callers of older versions, and gives the same list. */
+    @Suppress("UNUSED_PARAMETER")
+    fun builtin(fajr: Boolean = false): List<Builtin> = adhans
 
-    /** The sound that comes with the app, or null for a recording of the user. */
-    fun find(sound: AdhanSound): Builtin? =
-        if (sound.isOwn) null else (adhans + fajrAdhans + tones).find { it.id == sound.id } ?: adhans.first()
+    /** The muezzin that [sound] names, or the first one for anything the app no longer offers. */
+    fun muezzin(sound: AdhanSound): Builtin = adhans.find { it.id == sound.id } ?: adhans.first()
 
-    /** What sounds at [prayer]. Until the user picks one for Fajr, an adhan of the app gives way to its Fajr adhan. */
+    /** Whether the muezzin of [sound] has a Fajr adhan of his own yet. */
+    fun hasOwnFajr(sound: AdhanSound): Boolean = muezzin(sound).fajr != null
+
+    fun find(sound: AdhanSound): Builtin? = when (sound.id) {
+        FALLBACK_FAJR -> fallbackFajr
+        else -> adhans.find { it.id == sound.id } ?: adhans.first()
+    }
+
+    /** What sounds at [prayer]: the chosen muezzin, and at Fajr his Fajr adhan. */
     fun at(prayer: Prayer?, settings: Settings): AdhanSound {
-        if (prayer != Prayer.FAJR) return settings.sound
-        return settings.fajrSound ?: find(settings.sound)?.fajr?.let { AdhanSound(it) } ?: settings.sound
+        val muezzin = muezzin(settings.sound)
+        if (prayer != Prayer.FAJR) return AdhanSound(muezzin.id)
+        return AdhanSound(if (muezzin.fajr != null) "${muezzin.id}$FAJR_SUFFIX" else FALLBACK_FAJR)
     }
 
-    /**
-     * [settings] with [sound] for Fajr or for the other prayers. A recording for the others lacks the words of Fajr,
-     * so Fajr gets an adhan of its own with the first of them, and the user can still let it follow.
-     */
-    fun choose(settings: Settings, sound: AdhanSound, fajr: Boolean): Settings = when {
-        fajr -> settings.copy(fajrSound = sound)
-        sound.isOwn && !settings.sound.isOwn && settings.fajrSound == null -> settings.copy(sound = sound, fajrSound = AdhanSound(FAJR))
-        else -> settings.copy(sound = sound)
-    }
+    /** [settings] with [sound] for every prayer. There is no longer a separate choice for Fajr. */
+    @Suppress("UNUSED_PARAMETER")
+    fun choose(settings: Settings, sound: AdhanSound, fajr: Boolean = false): Settings =
+        settings.copy(sound = AdhanSound(muezzin(sound).id), fajrSound = null)
 
-    fun name(sound: AdhanSound): String = find(sound)?.name ?: sound.customName
+    private const val FAJR_SUFFIX = "_fajr"
+
+    fun name(sound: AdhanSound): String =
+        if (sound.id == FALLBACK_FAJR || sound.id.endsWith(FAJR_SUFFIX)) "أذان الفجر" else muezzin(sound).name
 
     /** Opens what sounds at [prayer], or an adhan of the app if the recording of the user is gone or broken. */
     fun open(context: Context, prayer: Prayer?, settings: Settings, player: MediaPlayer) =
         open(context, at(prayer, settings), prayer == Prayer.FAJR, player)
 
+    @Suppress("UNUSED_PARAMETER")
     fun open(context: Context, sound: AdhanSound, fajr: Boolean, player: MediaPlayer) {
-        if (context.zad.recordings.has(sound)) {
-            try {
-                context.zad.recordings.file(sound.id).inputStream().use { player.setDataSource(it.fd) }
-                player.prepare()
-                return
-            } catch (_: IOException) {
-                player.reset()
-            } catch (_: RuntimeException) {
-                player.reset()
-            }
+        val id = when {
+            sound.id == FALLBACK_FAJR -> fallbackFajr.file
+            sound.id.endsWith(FAJR_SUFFIX) -> adhans.find { "${it.id}$FAJR_SUFFIX" == sound.id }?.fajr ?: fallbackFajr.file
+            else -> muezzin(sound).file
         }
-        val id = (find(sound) ?: builtin(fajr).first()).file
         context.resources.openRawResourceFd(id).use { player.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
         player.prepare()
     }

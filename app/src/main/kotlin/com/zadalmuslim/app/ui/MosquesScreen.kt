@@ -158,12 +158,15 @@ fun MosquesScreen(settings: Settings, preview: Place? = null) {
                 !Locator.switchedOn(context) -> Phone.openLocation(context)
             }
         }
-        SearchField(
-            term, { term = it }, "ابحث عن مسجد قريب",
+        Row(
             Modifier.padding(WindowInsets.statusBars.asPaddingValues()).padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = CONTENT_WIDTH)
-                .align(Alignment.TopCenter).shadow(6.dp, RoundedCornerShape(12.dp)),
-            background = palette.ground,
-        )
+                .align(Alignment.TopCenter),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SearchField(term, { term = it }, "ابحث عن مسجد قريب", Modifier.weight(1f).shadow(6.dp, RoundedCornerShape(12.dp)), background = palette.ground)
+            if (!typing) SettingsButton(background = palette.ground)
+        }
     }
     val listPart: @Composable (Modifier) -> Unit = { modifier ->
         LazyColumn(modifier, rememberLazyListState(), PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)) {

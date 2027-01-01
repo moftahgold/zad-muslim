@@ -55,9 +55,9 @@ jobs:
       - name: Build
         run: ./gradlew --no-daemon --stacktrace assembleRelease bundleRelease assembleDebug
 
-      # The pages of the mushaf inside the app are the pages of the source.
+      # The pages of the mushaf inside the app are the pages of the source, and the muezzin chosen calls every prayer.
       - name: Test the mushaf
-        run: ./gradlew --no-daemon testDebugUnitTest --tests '*MushafBundleTest'
+        run: ./gradlew --no-daemon testDebugUnitTest --tests '*MushafBundleTest' --tests '*SoundsTest'
 
       - name: Forget the key
         if: always()

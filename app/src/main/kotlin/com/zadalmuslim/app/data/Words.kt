@@ -34,6 +34,8 @@ object Words {
 
     fun weekday(date: CivilDate): String = weekdays[date.dayOfWeek]
 
+    fun hijriMonth(month: Int): String = hijriMonths[month - 1]
+
     fun hijri(date: HijriDate): String = "${date.day} ${hijriMonths[date.month - 1]} ${date.year}"
 
     fun hijri(date: CivilDate, shift: Int): String = "${weekday(date)} ${hijri(Hijri.from(date, shift))}"

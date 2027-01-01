@@ -69,7 +69,7 @@ fun AlertsScreen(settings: Settings) {
             fun move(by: Int) = change { a ->
                 a.copy(leads = a.leads.mapIndexed { i, old -> if (i == chosen.ordinal) (old + by).coerceIn(AlertSettings.LEAD_RANGE) else old })
             }
-            Text("نبّهني قبل أذان ${chosen.arabic} ${clock(times[chosen])}", Modifier.padding(top = 18.dp), 16.sp)
+            Text("ذكّرني بالوضوء قبل أذان ${chosen.arabic} ${clock(times[chosen])}", Modifier.padding(top = 18.dp), 16.sp)
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 val square = RoundedCornerShape(14.dp)
                 RoundButton(R.drawable.ic_minus, "أنقص 5 دقائق", { move(-5) }, shape = square, size = 60.dp, enabled = lead > 0, background = palette.ground)

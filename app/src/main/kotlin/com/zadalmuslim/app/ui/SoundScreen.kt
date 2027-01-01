@@ -157,98 +157,43 @@ private object OpenAudio : ActivityResultContract<Unit, Uri?>() {
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? = intent?.data?.takeIf { resultCode == Activity.RESULT_OK }
 }
 
-/** [sent] is a recording from another app, to be named and kept. */
+/**
+ * A short, plain list of the muezzins the app has. The one chosen calls every prayer, and Fajr with his own
+ * Fajr adhan. [sent] and [onSentDone] are left from the recordings that other apps could send, which the app no longer keeps.
+ */
 @Composable
 fun SoundScreen(settings: Settings, sent: Uri? = null, onSentDone: () -> Unit = {}) {
     val nav = LocalNav.current
-    val context = LocalContext.current
     val change = rememberChange()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var message by remember { mutableStateOf("") }
-    val fajr = tab == 1
-    val chosen = Sounds.at(if (fajr) Prayer.FAJR else null, settings)
-    // With an adhan of the app for the others, Fajr has its own from the start.
-    val canFollow = fajr && Sounds.find(settings.sound)?.fajr == null
-    val follows = canFollow && settings.fajrSound == null
-    val recordings by context.zad.recordings.flow.collectAsStateWithLifecycle()
     val preview = rememberPreview()
-    var picked by remember { mutableStateOf<Uri?>(null) }
-    var editing by remember { mutableStateOf<Recording?>(null) }
+    LaunchedEffect(sent) { if (sent != null) onSentDone() }
+    val chosen = Sounds.muezzin(settings.sound)
 
-    fun choose(sound: AdhanSound?) = change { if (sound == null) it.copy(fajrSound = null) else Sounds.choose(it, sound, fajr) }
-
-    val pick = rememberAudioPicker(onNone = { message = "لا يوجد في هاتفك تطبيق للملفات" }) {
-        message = ""
-        preview.stop()
-        picked = it
-    }
-
-    Page("صوت الأذان", nav::back, 300.dp, hero = {
+    Page("صوت الأذان", nav::back, 250.dp, hero = {
         Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 76.dp, bottom = 22.dp)) {
-            Switcher(listOf("الصلوات", "أذان الفجر"), tab, {
-                preview.stop()
-                message = ""
-                tab = it
-            })
-            Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                val on = preview.playing == chosen
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val value = AdhanSound(chosen.id)
+                val on = preview.playing == value
                 RoundButton(
-                    if (on) R.drawable.ic_pause else R.drawable.ic_play, if (on) "أوقف" else "استمع إلى ${Sounds.name(chosen)}",
-                    { preview.toggle(chosen, fajr) }, background = palette.button, color = palette.onButton, size = 72.dp, iconSize = 30.dp,
+                    if (on) R.drawable.ic_pause else R.drawable.ic_play, if (on) "أوقف" else "استمع إلى ${chosen.name}",
+                    { preview.toggle(value, false) }, background = palette.button, color = palette.onButton, size = 72.dp, iconSize = 30.dp,
                 )
                 Column(Modifier.weight(1f)) {
-                    Text(Sounds.name(chosen), size = 21.sp, weight = FontWeight.SemiBold, maxLines = 1)
-                    Text(
-                        when {
-                            follows -> "مثل باقي الصلوات"
-                            fajr -> "للفجر وحده"
-                            Sounds.at(Prayer.FAJR, settings) != settings.sound -> "للظهر والعصر والمغرب والعشاء"
-                            else -> "لكل الصلوات"
-                        },
-                        size = 15.sp,
-                    )
+                    Text(chosen.name, size = 21.sp, weight = FontWeight.SemiBold, maxLines = 1)
+                    Text("لكل الصلوات، والفجر بأذان الفجر", size = 15.sp)
                 }
             }
-            ProgressLine(preview.part, Modifier.padding(top = 18.dp), track = palette.ground)
+            ProgressLine(preview.part, Modifier.padding(top = 18.dp), track = palette.tint)
         }
     }) {
-        section("add") {
-            Card(color = palette.amberCard) {
-                SettingRow(
-                    "مشاهير المؤذنين", if (fajr) "العفاسي وعبد الباسط والطرابلسي وغيرهم" else "علي ملا والعفاسي وعبد الباسط وغيرهم",
-                    R.drawable.ic_mic, amber = true, onClick = { nav.open(Screen.MUEZZINS, tab) },
-                ) { Chevron(palette.amber) }
-                SettingRow(
-                    if (fajr) "أضف أذان الفجر من هاتفك" else "أضف أذانًا من هاتفك", "أي ملف صوتي، ويعمل بعدها بلا إنترنت",
-                    R.drawable.ic_file_in, amber = true, last = true, onClick = pick,
-                ) { Chevron(palette.amber) }
-            }
-            if (message.isNotEmpty()) {
-                Text(message, Modifier.padding(horizontal = 6.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, 14.sp, FontWeight.Medium, palette.accent)
-            }
-            Gap(10.dp)
-        }
         section("list") {
             Card {
-                if (canFollow) {
-                    SoundRow("مثل باقي الصلوات", Sounds.name(settings.sound), follows, false, { choose(null) }) {
-                        preview.toggle(settings.sound, fajr = true)
-                    }
-                }
-                val current = chosen.takeUnless { follows }
-                for (recording in recordings.filter { it.fajr == fajr }) {
-                    val value = AdhanSound(recording.id, recording.name)
-                    SoundRow(
-                        recording.name, listOf("أضفته أنت", Words.length(recording.length)).filter { it.isNotEmpty() }.joinToString("، "),
-                        current?.id == recording.id, preview.playing == value, { choose(value) }, onEdit = {
-                            preview.stop()
-                            editing = recording
-                        },
-                    ) { preview.toggle(value, fajr) }
-                }
-                for (sound in Sounds.builtin(fajr)) {
+                for (sound in Sounds.builtin()) {
                     val value = AdhanSound(sound.id)
-                    SoundRow(sound.name, sound.about, current?.id == sound.id, preview.playing == value, { choose(value) }) { preview.toggle(value, fajr) }
+                    val about = if (sound.fajr != null) "${sound.about}، ومعه أذان الفجر" else sound.about
+                    SoundRow(sound.name, about, chosen.id == sound.id, preview.playing == value, { change { Sounds.choose(it, value) } }) {
+                        preview.toggle(value, false)
+                    }
                 }
             }
             Gap(10.dp)
@@ -261,119 +206,6 @@ fun SoundScreen(settings: Settings, sent: Uri? = null, onSentDone: () -> Unit = 
             }
         }
     }
-    (picked ?: sent)?.let { source ->
-        AddSheet(source, fajr, onClose = {
-            if (picked != null) picked = null else onSentDone()
-        }) { recording ->
-            tab = if (recording.fajr) 1 else 0
-            change { Sounds.choose(it, AdhanSound(recording.id, recording.name), recording.fajr) }
-            message = "أُضيف «${recording.name}»، وسيُسمع عند الأذان"
-        }
-    }
-    editing?.let { EditSheet(it, settings, change) { editing = null } }
-}
-
-/** Names a recording and says for which prayers it is, then copies it into the app. */
-@Composable
-private fun AddSheet(source: Uri, forFajr: Boolean, onClose: () -> Unit, onAdded: (Recording) -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var name by rememberSaveable(source) { mutableStateOf(nameOf(context, source)) }
-    var fajr by rememberSaveable(source) { mutableStateOf(forFajr) }
-    var problem by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    Sheet("أذان جديد", onClose, tall = false) { close ->
-        NameField(name) { name = it }
-        FajrRow(fajr) { fajr = it }
-        if (problem) {
-            Text(
-                "تعذّر تشغيل هذا الملف. جرّب ملفًا بصيغة MP3 أو M4A.",
-                Modifier.padding(horizontal = 6.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, 14.sp, FontWeight.Medium, palette.amber,
-            )
-        }
-        MainButton(if (busy) "نضيف التسجيل" else "أضفه واستعمله", {
-            if (!busy) scope.launch {
-                busy = true
-                val added = withContext(Dispatchers.IO) {
-                    try {
-                        context.zad.recordings.add(context, source, name, fajr)
-                    } catch (_: IOException) {
-                        null
-                    }
-                }
-                busy = false
-                problem = added == null
-                if (added != null) {
-                    onAdded(added)
-                    close()
-                }
-            }
-        }, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp))
-    }
-}
-
-@Composable
-private fun EditSheet(recording: Recording, settings: Settings, change: ((Settings) -> Settings) -> Unit, onClose: () -> Unit) {
-    val context = LocalContext.current
-    var name by rememberSaveable { mutableStateOf(recording.name) }
-    var fajr by rememberSaveable { mutableStateOf(recording.fajr) }
-    Sheet("تعديل التسجيل", onClose, tall = false) { close ->
-        NameField(name) { name = it }
-        FajrRow(fajr) { fajr = it }
-        MainButton("احفظ", {
-            val next = recording.copy(name = name.trim().ifEmpty { recording.name }, fajr = fajr)
-            context.zad.recordings.change(next)
-            // One that moved to the other list no longer sounds where it was chosen.
-            fun AdhanSound.renamed() = if (id == recording.id) copy(customName = next.name) else this
-            change { s ->
-                s.copy(
-                    sound = if (fajr && s.sound.id == recording.id) AdhanSound() else s.sound.renamed(),
-                    fajrSound = if (!fajr && s.fajrSound?.id == recording.id) null else s.fajrSound?.renamed(),
-                )
-            }
-            close()
-        }, Modifier.fillMaxWidth().padding(top = 8.dp))
-        val used = settings.sound.id == recording.id || settings.fajrSound?.id == recording.id
-        SoftButton(if (used) "احذفه وعد إلى أذان التطبيق" else "احذف التسجيل", {
-            change { s -> s.copy(sound = if (s.sound.id == recording.id) AdhanSound() else s.sound, fajrSound = s.fajrSound?.takeUnless { it.id == recording.id }) }
-            context.zad.recordings.remove(recording.id)
-            close()
-        }, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), 52.dp, color = palette.amber)
-    }
-}
-
-@Composable
-private fun NameField(name: String, onChange: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
-    val stopTyping = rememberStopTyping()
-    Text("اسم المؤذن", size = 14.sp, color = palette.muted)
-    BasicTextField(
-        name, { onChange(it.take(Recordings.NAME_LENGTH)) },
-        Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(palette.card)
-            .padding(horizontal = 16.dp, vertical = 12.dp).semantics { contentDescription = "اسم المؤذن" },
-        textStyle = TextStyle(color = palette.ink, fontSize = 17.sp, fontFamily = Plex, textDirection = TextDirection.Content),
-        singleLine = true,
-        cursorBrush = SolidColor(palette.gold),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { stopTyping() }),
-    )
-}
-
-@Composable
-private fun FajrRow(on: Boolean, onChange: (Boolean) -> Unit) = Box(Modifier.padding(horizontal = 6.dp)) {
-    SettingRow("أذان الفجر", "فيه «الصلاة خير من النوم»، فيُسمع للفجر وحده", last = true) { Switch(on, "أذان الفجر", onChange) }
-}
-
-/** The name of a file is often all there is to go by: without its ending, and with spaces for the marks between words. */
-private fun nameOf(context: Context, uri: Uri): String {
-    val name = try {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-            if (it.moveToFirst()) it.getString(0) else null
-        }
-    } catch (_: RuntimeException) {
-        // Another app answers here, and it may not.
-        null
-    }
-    return name?.substringBeforeLast('.')?.replace('_', ' ')?.replace('-', ' ')?.trim()?.take(60)?.ifEmpty { null } ?: "تسجيل من هاتفك"
 }
 
 @Composable

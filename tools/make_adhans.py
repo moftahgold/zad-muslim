@@ -20,17 +20,12 @@ HISS = 'afftdn=nr=9:nf=-50:tn=1'
 
 # name, recording, start and end in seconds, filter for the hiss
 ADHANS = [
-    ('adhan_khalaf', 'Developer_Athan-1.mp3', 1.25, 142.6, None),
-    ('adhan_khalaf_2', 'Developer_Athan-2.mp3', 0.75, 88.0, HISS),
-    ('adhan_azeez', 'The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3', 0.2, 85.6, None),
+    # Stands in at Fajr until each muezzin has his own Fajr adhan.
     ('fajr_khalaf', 'Developer_Athan-3_Fajr.mp3', 0.4, 99.5, HISS),
     # From cdn.aladhan.com/audio/adhans (Islamic Network). It allows them in apps that sell nothing; the muezzins keep their rights.
     ('adhan_nafees', 'ahmad-al-nafees.mp3', 8.7, 211.2, None),
     ('adhan_alafasy_1', 'alafasy-1.mp3', 0.4, 213.0, None),
-    ('adhan_alafasy_2', 'alafasy-2.mp3', 4.9, 240.4, None),
-    ('adhan_alafasy_3', 'alafasy-3.mp3', 0.95, 253.2, None),
     ('adhan_zahrani', 'mansour-al-zahrani.mp3', 0.0, 131.5, None),
-    ('adhan_ozcan', 'mustafa-ozcan.mp3', 0.0, 231.2, None),
 ]
 
 

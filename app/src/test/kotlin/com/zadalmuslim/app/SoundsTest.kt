@@ -28,58 +28,31 @@ import org.robolectric.annotation.Config
 class SoundsTest {
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
     private val fresh = Settings(Home("بنغازي", "LY", Place(32.12, 20.07), "Africa/Tripoli"))
-    private val fajr = Sounds.builtin(fajr = true).first().id
     private fun Settings.idAt(prayer: Prayer) = Sounds.at(prayer, this).id
 
     @Test
-    fun `a new phone has an adhan, and Fajr has its own`() {
+    fun `a new phone has the first muezzin, and Fajr a Fajr adhan`() {
         assertEquals(AdhanSound.DEFAULT, fresh.idAt(Prayer.MAGHRIB))
-        assertEquals(fajr, fresh.idAt(Prayer.FAJR))
+        assertEquals(Sounds.builtin().first().id, AdhanSound.DEFAULT)
+        assertTrue(fresh.idAt(Prayer.FAJR) != fresh.idAt(Prayer.MAGHRIB))
+        assertEquals("أذان الفجر", Sounds.name(Sounds.at(Prayer.FAJR, fresh)))
     }
 
     @Test
-    fun `no adhan for the other prayers can sound at Fajr, nor the other way round`() {
-        val others = Sounds.builtin(fajr = false).filter { it.fajr != null }
-        assertTrue(others.size > 1)
-        for (sound in others) assertEquals(sound.fajr, fresh.copy(sound = AdhanSound(sound.id)).idAt(Prayer.FAJR))
-        val both = Sounds.builtin(fajr = true).map { it.id }.intersect(Sounds.builtin(fajr = false).map { it.id }.toSet())
-        assertTrue(both.all { Sounds.find(AdhanSound(it))?.fajr == null })
-        assertTrue(others.none { it.id in both } && fajr !in both)
-    }
-
-    @Test
-    fun `a tone or a recording of the user is kept at Fajr until another is chosen`() {
-        val tone = fresh.copy(sound = AdhanSound("tone_clear"))
-        assertEquals("tone_clear", tone.idAt(Prayer.FAJR))
-        val own = fresh.copy(sound = AdhanSound("own_1", "مؤذن مسجدنا"))
-        assertEquals("مؤذن مسجدنا", Sounds.name(Sounds.at(Prayer.FAJR, own)))
-        assertEquals(fajr, own.copy(fajrSound = AdhanSound(fajr)).idAt(Prayer.FAJR))
-        assertEquals("own_1", own.copy(fajrSound = AdhanSound(fajr)).idAt(Prayer.ISHA))
-    }
-
-    @Test
-    fun `a phone from before the adhans moves to them, and a choice stays`() {
-        val prefs = app.deviceProtected().getSharedPreferences("settings", Context.MODE_PRIVATE)
-        SettingsStore(app).update { fresh.copy(introDone = true) }
-        prefs.edit(commit = true) { putString("sound", "tone_calm").putString("fajrSound", "tone_calm") }
-        SettingsStore(app).current.let {
-            assertEquals(AdhanSound.DEFAULT, it.sound.id)
-            assertNull(it.fajrSound)
+    fun `the muezzin chosen calls every prayer, with no choice of its own for Fajr`() {
+        for (muezzin in Sounds.builtin()) {
+            val chosen = Sounds.choose(fresh.copy(fajrSound = AdhanSound("own_1")), AdhanSound(muezzin.id))
+            for (prayer in Prayer.prayers.filter { it != Prayer.FAJR }) assertEquals(muezzin.id, chosen.idAt(prayer))
+            assertNull(chosen.fajrSound)
+            assertEquals(muezzin.name, Sounds.name(Sounds.at(Prayer.DHUHR, chosen)))
         }
-        prefs.edit(commit = true) { putString("sound", "tone_clear") }
-        assertEquals("tone_clear", SettingsStore(app).current.sound.id)
     }
 
     @Test
-    fun `the first recording for the other prayers leaves Fajr with a Fajr adhan`() {
-        val own = AdhanSound("own_1", "علي ملا")
-        val chosen = Sounds.choose(fresh, own, fajr = false)
-        assertEquals("own_1", chosen.idAt(Prayer.DHUHR))
-        assertEquals(fajr, chosen.idAt(Prayer.FAJR))
-        // Whoever lets Fajr follow keeps it so with the next recording.
-        val follows = Sounds.choose(chosen.copy(fajrSound = null), AdhanSound("own_2", "عصام بخاري"), fajr = false)
-        assertEquals("own_2", follows.idAt(Prayer.FAJR))
-        assertEquals("own_1", Sounds.choose(fresh, own, fajr = true).idAt(Prayer.FAJR))
+    fun `a sound the app no longer offers gives way to the first muezzin`() {
+        for (old in listOf("adhan_khalaf", "adhan_ozcan", "tone_clear", "own_1")) {
+            assertEquals(AdhanSound.DEFAULT, fresh.copy(sound = AdhanSound(old)).idAt(Prayer.ISHA))
+        }
     }
 
     @Test

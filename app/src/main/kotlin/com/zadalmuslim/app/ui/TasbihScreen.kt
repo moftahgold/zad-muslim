@@ -79,6 +79,7 @@ fun TasbihScreen(progress: ProgressState) {
                 RoundButton(R.drawable.ic_chevron_right, "رجوع", nav::back)
                 Heading("المسبحة", Modifier.weight(1f), 22.sp)
                 NightButton()
+                SettingsButton()
             }
             Switcher(kinds, tasbih.kind, { kind -> change { it.copy(kind = kind, count = 0) } }, Modifier.padding(horizontal = 18.dp).widthIn(max = CONTENT_WIDTH))
         }

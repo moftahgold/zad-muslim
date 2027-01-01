@@ -63,6 +63,13 @@ fun NightButton() {
     })
 }
 
+/** The settings, a tap away from every screen: at the top, on the left. It stays away on the settings themselves. */
+@Composable
+fun SettingsButton(background: androidx.compose.ui.graphics.Color = palette.pill) {
+    val nav = LocalNav.current
+    if (nav.now.first != Screen.SETTINGS) RoundButton(R.drawable.ic_settings, "الإعدادات", { nav.open(Screen.SETTINGS) }, background = background)
+}
+
 @Composable
 fun ZadRoot(request: String?, onRequestDone: () -> Unit, adhan: Uri? = null, onAdhanDone: () -> Unit = {}) {
     val context = LocalContext.current
@@ -123,7 +130,8 @@ fun ZadRoot(request: String?, onRequestDone: () -> Unit, adhan: Uri? = null, onA
     }
 }
 
-private val TABS = setOf(Screen.HOME, Screen.QIBLA, Screen.ADHKAR, Screen.MOSQUES)
+// The mushaf keeps the bar too, so that the other screens are one tap away.
+private val TABS = setOf(Screen.HOME, Screen.QURAN, Screen.QIBLA, Screen.ADHKAR, Screen.MOSQUES)
 
 @Composable
 private fun Show(screen: Screen, argument: Int, settings: Settings, adhan: Uri?, onAdhanDone: () -> Unit) {
@@ -143,6 +151,7 @@ private fun Show(screen: Screen, argument: Int, settings: Settings, adhan: Uri?,
         Screen.TASBIH -> TasbihScreen(progress)
         Screen.TRACK -> TrackScreen(settings, progress)
         Screen.RAMADAN -> RamadanScreen(settings)
+        Screen.OCCASIONS -> OccasionsScreen(settings)
         Screen.SETTINGS -> SettingsScreen(settings)
         Screen.ALERTS -> AlertsScreen(settings)
         Screen.SOUND -> SoundScreen(settings, adhan, onAdhanDone)

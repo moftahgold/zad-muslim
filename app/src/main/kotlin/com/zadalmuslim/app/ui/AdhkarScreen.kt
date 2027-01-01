@@ -111,6 +111,7 @@ fun AdhkarScreen(settings: Settings, progress: ProgressState) {
         actions = {
             RoundButton(R.drawable.ic_beads, "المسبحة", { nav.open(Screen.TASBIH) })
             NightButton()
+            SettingsButton()
         },
         hero = {
             SmallArch(R.drawable.ic_mosque)
@@ -191,9 +192,10 @@ private fun Quick(icon: Int, name: String, chapter: Chapter, progress: ProgressS
     val done = progress.done(chapter)
     Column(modifier.pressable { nav.open(Screen.READER, chapter.index) }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(64.dp).background(if (amber) palette.amberCard else palette.tint, RoundedCornerShape(14.dp)),
+            // All four in the colour of the app, as the user asked.
+            Modifier.size(64.dp).background(palette.tint, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, 28.dp, if (amber) palette.amber else palette.accent) }
+        ) { Icon(icon, 28.dp, palette.accent) }
         Text(name, Modifier.padding(top = 4.dp), 14.sp, FontWeight.SemiBold, align = TextAlign.Center, lineHeight = 1.35.em, maxLines = 2)
         Text(if (done > 0) "$done من ${chapter.items.size}" else adhkarCount(chapter.items.size), size = 13.sp, color = palette.muted, maxLines = 1)
     }
@@ -234,6 +236,7 @@ fun ReaderScreen(chapterIndex: Int, progress: ProgressState) {
                 Heading(chapter.title, Modifier.weight(1f), 18.sp)
                 LetterButton("ع−", "صغّر الخط", progress.textSize > 0) { store.update { it.copy(textSize = it.textSize - 1) } }
                 LetterButton("ع+", "كبّر الخط", progress.textSize < textSizes.lastIndex) { store.update { it.copy(textSize = it.textSize + 1) } }
+                SettingsButton(background = palette.ground)
             }
             Row(Modifier.padding(top = 12.dp, start = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ProgressLine(done / chapter.items.size.toFloat(), Modifier.weight(1f))

@@ -546,7 +546,10 @@ fun Page(
     state: LazyListState = rememberLazyListState(),
     bottomBar: Boolean = false,
     header: (@Composable RowScope.(scrolled: Boolean) -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = { NightButton() },
+    actions: @Composable RowScope.() -> Unit = {
+        NightButton()
+        SettingsButton()
+    },
     hero: @Composable BoxScope.() -> Unit = {},
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: LazyListScope.() -> Unit,

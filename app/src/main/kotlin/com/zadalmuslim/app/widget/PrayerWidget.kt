@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.zadalmuslim.app.MainActivity
 import com.zadalmuslim.app.R
+import com.zadalmuslim.app.data.Verses
 import com.zadalmuslim.app.data.Words
 import com.zadalmuslim.app.data.Words.arabic
 import com.zadalmuslim.app.zad
@@ -20,7 +21,10 @@ import com.zadalmuslim.core.CivilDate
 import com.zadalmuslim.core.Prayer
 import com.zadalmuslim.core.minuteOfDay
 
-/** The next prayer and the times of the day on the home screen. It is drawn anew with every alarm. */
+/**
+ * The next prayer, the time left until it, the times of the day and the verse of the day, on the home screen.
+ * It is drawn anew with every alarm.
+ */
 class PrayerWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         for (id in ids) manager.updateAppWidget(id, views(context, manager.getAppWidgetOptions(id)))
@@ -67,11 +71,19 @@ class PrayerWidget : AppWidgetProvider() {
                 cell.setTextViewText(R.id.cell_time, Words.bareClock(minuteOfDay(times[prayer], zone), settings.clock24))
                 if (prayer == next) {
                     cell.setInt(R.id.cell, "setBackgroundResource", R.drawable.widget_chosen)
-                    val petrol = context.getColor(R.color.petrol)
+                    val petrol = context.getColor(R.color.emerald)
                     cell.setTextColor(R.id.cell_name, petrol)
                     cell.setTextColor(R.id.cell_time, petrol)
                 }
                 views.addView(R.id.times, cell)
+            }
+            // The verse of the day, the first of the three that the home screen of the app shows today.
+            val verse = Verses.of(CivilDate.at(now, zone).epochDay).firstOrNull()
+            val tall = height >= 180 && verse != null
+            views.setViewVisibility(R.id.verse_box, if (tall) View.VISIBLE else View.GONE)
+            if (tall && verse != null) {
+                views.setTextViewText(R.id.verse, "﴿${verse.text}﴾")
+                views.setTextViewText(R.id.verse_source, verse.source)
             }
             views.setOnClickPendingIntent(
                 R.id.root,

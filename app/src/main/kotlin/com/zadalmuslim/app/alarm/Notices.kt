@@ -36,6 +36,9 @@ object Notices {
     private const val ADHAN = "adhan"
     private const val ADHAN_SOUND = "adhan_sound"
     private const val LEAD = "lead"
+
+    /** The warning before a prayer, spoken by [Wudu], so the notification itself only vibrates. */
+    private const val LEAD_WUDU = "lead_wudu"
     private const val ADHKAR = "adhkar"
     private const val QUIET = "quiet"
 
@@ -66,7 +69,13 @@ object Notices {
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                     setBypassDnd(true)
                 },
-                channel(LEAD, "قبل الصلاة", "تنبيه قبل كل أذان بالمدة التي تختارها", NotificationManager.IMPORTANCE_HIGH) {
+                channel(LEAD, "الشروق والتطبيق", "حين تشرق الشمس، وحين يحتاج التطبيق انتباهك", NotificationManager.IMPORTANCE_HIGH) {
+                    enableVibration(true)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+                channel(LEAD_WUDU, "تنبيه الوضوء قبل الصلاة", "صوت يذكّر بالوضوء قبل كل أذان بالمدة التي تختارها", NotificationManager.IMPORTANCE_HIGH) {
+                    // The reminder is spoken by the app, so the channel itself makes no sound.
+                    setSound(null, null)
                     enableVibration(true)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 },
@@ -167,17 +176,19 @@ object Notices {
         if (at <= now) return
         post(
             context, LEAD_ID,
-            builder(context, LEAD)
+            builder(context, LEAD_WUDU)
                 .setContentTitle(Words.leadTitle(prayer, at - now))
-                .setContentText("${prayer.arabic} ${time(context, at)}، ${settings.home.city}")
+                .setContentText("تنبيه للوضوء: ${prayer.arabic} ${time(context, at)}، ${settings.home.city}")
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setDefaults(NotificationCompat.DEFAULT_VIBRATE or NotificationCompat.DEFAULT_LIGHTS)
+                .setSound(null)
                 .setWhen(at).setUsesChronometer(true).setChronometerCountDown(true)
                 .setTimeoutAfter(at - now)
                 .setContentIntent(app(context))
                 .setAutoCancel(true),
         )
+        if (allowed(context)) Wudu.speak(context, prayer, ((at - now + 30_000) / 60_000).toInt().coerceAtLeast(1))
     }
 
     fun cancelLead(context: Context) = manager(context).cancel(LEAD_ID)

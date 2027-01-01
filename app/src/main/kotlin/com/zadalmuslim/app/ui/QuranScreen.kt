@@ -138,12 +138,13 @@ fun QuranScreen(progress: ProgressState, open: Int) {
                         }
                         RoundButton(R.drawable.ic_palette, "نسخة المصحف وألوانه", { sheet = "look" }, background = palette.ground)
                         RoundButton(R.drawable.ic_menu, "الفهرس والعلامات", { sheet = "index" }, background = palette.ground)
+                        SettingsButton(background = palette.ground)
                     }
                     Line()
                 }
                 Box(
                     Modifier.weight(1f).fillMaxWidth().background(Color(look.ground))
-                        .then(if (bars) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()),
+                        .then(if (bars) Modifier else Modifier.statusBarsPadding()),
                 ) {
                     MushafView(state, pages, look, { if (state.lit != null) state.lit = null else bars = !bars }, Modifier.fillMaxSize())
                     PageOnItsWay(state, pages, look, Modifier.align(Alignment.Center))
@@ -156,7 +157,8 @@ fun QuranScreen(progress: ProgressState, open: Int) {
                 }
                 if (bars) {
                     Line()
-                    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The bar of the app lies under it, with the room of the system buttons.
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!low) Marks(mushaf, state, ::change)
                         Controls(mushaf, state, low, ::change)
                     }

@@ -35,7 +35,7 @@ data class AdhanSound(val id: String = DEFAULT, val customName: String = "") {
         const val OLD_CUSTOM = "custom"
         const val OLD_OWN = "own_all"
         const val OLD_OWN_FAJR = "own_fajr"
-        const val DEFAULT = "adhan_khalaf"
+        const val DEFAULT = "adhan_zahrani"
 
         /** What everyone got while the app had no adhan. A phone that still has it moves to the adhan. */
         const val OLD_DEFAULT = "tone_calm"

@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Emerald from one corner to the other with a rim of soft gold, as the icon and the opening of the app. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <corners android:radius="22dp" />
+    <corners android:radius="24dp" />
     <gradient
-        android:angle="270"
-        android:endColor="#1B5453"
-        android:startColor="#113D3E" />
+        android:angle="315"
+        android:endColor="#FF083A35"
+        android:startColor="#FF127064" />
     <stroke
         android:width="1dp"
-        android:color="#66C3A05E" />
+        android:color="#80C9A45A" />
 </shape>

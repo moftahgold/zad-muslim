@@ -31,6 +31,13 @@
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- The voice of the phone, which speaks the reminder to make wudu before a prayer. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".ZadApp"
         android:allowBackup="true"
@@ -56,19 +63,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <!-- A recording from a browser, a chat or a file list becomes an adhan. -->
-            <intent-filter android:label="@string/add_adhan">
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="audio/*" />
-                <data android:mimeType="application/ogg" />
-            </intent-filter>
-            <intent-filter android:label="@string/add_adhan">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="content" android:mimeType="audio/*" />
-                <data android:scheme="content" android:mimeType="application/ogg" />
             </intent-filter>
         </activity>
 

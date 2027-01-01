@@ -22,6 +22,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +87,7 @@ fun HomeScreen(settings: Settings, progress: ProgressState, onBell: (Prayer) -> 
         header = { scrolled -> HomeHeader(settings, today, if (scrolled) "${shown.arabic} ${left(shownAt - now).first}" else null) },
         actions = {
             NightButton()
-            RoundButton(R.drawable.ic_settings, "الإعدادات", { nav.open(Screen.SETTINGS) })
+            SettingsButton()
         },
         hero = { ClockCard(shown, shownAt, now, today, settings) },
     ) {
@@ -115,6 +118,12 @@ fun HomeScreen(settings: Settings, progress: ProgressState, onBell: (Prayer) -> 
             }
             Gap(8.dp)
             Tile(R.drawable.ic_star, "متابعتي", "ورد القرآن والأذكار", Modifier.fillMaxWidth()) { nav.open(Screen.TRACK) }
+            Gap(8.dp)
+            val occasion = remember(today, settings.hijriShift) { nextOccasions(today, settings.hijriShift).firstOrNull() }
+            Tile(
+                R.drawable.ic_night_star, "المناسبات الدينية",
+                occasion?.let { "${it.occasion.name} ${whenText(it.daysLeft)}" } ?: "مواعيد السنة الهجرية", Modifier.fillMaxWidth(),
+            ) { nav.open(Screen.OCCASIONS) }
             Gap(8.dp)
             RamadanLink { nav.open(Screen.RAMADAN) }
         }
@@ -162,11 +171,20 @@ private fun ClockCard(prayer: Prayer, at: Long, now: Long, today: CivilDate, set
                 Text(Words.civil(today), size = 14.sp, color = palette.muted, maxLines = 1)
             }
             Row(Modifier.clearAndSetSemantics { contentDescription = "الساعة ${Words.clock(minute, settings.clock24)}" }, verticalAlignment = Alignment.Bottom) {
-                // As the time is written in Arabic: the digits, then ص or م at their left.
-                Text(
-                    Words.bareClock(minute, settings.clock24), size = 60.sp.upTo(1.1f), weight = FontWeight.SemiBold, color = palette.accent,
-                    lineHeight = 1.em, direction = TextDirection.Ltr, spacing = (-0.03).em, maxLines = 1,
-                )
+                // As the time is written in Arabic: the digits, then ص or م at their left. The seconds follow smaller.
+                val second = (now / 1000 % 60).toString().padStart(2, '0')
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            Words.bareClock(minute, settings.clock24), size = 56.sp.upTo(1.1f), weight = FontWeight.SemiBold, color = palette.accent,
+                            lineHeight = 1.em, direction = TextDirection.Ltr, spacing = (-0.03).em, maxLines = 1,
+                        )
+                        Text(
+                            ":$second", Modifier.padding(bottom = 7.dp), 24.sp.upTo(1.1f), FontWeight.Medium, palette.accent,
+                            lineHeight = 1.em, direction = TextDirection.Ltr, maxLines = 1,
+                        )
+                    }
+                }
                 if (!settings.clock24) {
                     Text(if (minute < 720) "ص" else "م", Modifier.padding(start = 6.dp, bottom = 12.dp), 17.sp, FontWeight.Medium, palette.muted)
                 }

@@ -91,13 +91,8 @@ class WholeAppTest {
             compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(row, substring = true) and hasClickAction())
             press(row)
             if (row == "صوت الأذان") {
-                press("مشاهير المؤذنين")
-                press("أضف")
-                compose.waitUntil(5000) { shows("تحميل المادة") }
-                press("أضفه من المتصفح أو من ملفاتك")
-                compose.waitUntil(5000) { shows("افتح صفحته") }
-                press("أغلق")
-                press("رجوع")
+                press("أحمد النفيس")
+                compose.waitUntil(5000) { shows("لكل الصلوات") }
             }
             press("رجوع")
             assertTrue(row, shows("الإعدادات"))
