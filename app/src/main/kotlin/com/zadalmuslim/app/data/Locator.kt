@@ -68,7 +68,8 @@ object Locator {
         var best: Location? = null
         fun offer(new: Location) {
             val old = best
-            val better = old == null || new.accuracy <= old.accuracy * 1.5f || new.time - old.time > 20_000
+            // A fix a little less sure than the last one still counts, so that the place keeps up with a car.
+            val better = old == null || new.accuracy <= maxOf(old.accuracy * 1.5f, 30f) || new.time - old.time > 5_000
             if (!better) return
             best = new
             trySend(Spot(Place(new.latitude, new.longitude), new.accuracy))
@@ -82,7 +83,7 @@ object Locator {
             }
             sources.mapNotNull { manager.getLastKnownLocation(it) }
                 .filter { System.currentTimeMillis() - it.time < 10 * MINUTE_MS }.minByOrNull { it.accuracy }?.let(::offer)
-            for (source in sources) manager.requestLocationUpdates(source, 3_000, 5f, listener, Looper.getMainLooper())
+            for (source in sources) manager.requestLocationUpdates(source, 2_000, 3f, listener, Looper.getMainLooper())
         } catch (_: SecurityException) {
             // Taken back while the map was open.
         }

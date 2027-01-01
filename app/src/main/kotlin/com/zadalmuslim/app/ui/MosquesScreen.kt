@@ -122,7 +122,8 @@ fun MosquesScreen(settings: Settings, preview: Place? = null) {
     var term by rememberSaveable { mutableStateOf("") }
     val found = remember(near, term) {
         val wanted = Cities.plain(term)
-        near.orEmpty().filter { wanted.isEmpty() || wanted in Cities.plain(it.first.name) }
+        // Each place once: the list is keyed by it.
+        near.orEmpty().filter { wanted.isEmpty() || wanted in Cities.plain(it.first.name) }.distinctBy { it.first.place }
     }
     var picked by remember { mutableStateOf<Mosque?>(null) }
     val chosen = found.find { it.first == picked } ?: found.firstOrNull()
@@ -135,6 +136,10 @@ fun MosquesScreen(settings: Settings, preview: Place? = null) {
         if (moved || map.size.width == 0) return@LaunchedEffect
         val reach = list.getOrNull(2)?.second ?: list.lastOrNull()?.second ?: 1_000
         map.jump(from, map.zoomFor(reach.toDouble(), from.latitude).coerceIn(13f, 16.5f))
+    }
+    // In a car the map goes along with the user, until it is moved by hand. The button of the place brings it back.
+    LaunchedEffect(here) {
+        if (here != null && !moved && map.size.width != 0) map.flyTo(here)
     }
     val pins = remember(found) { found.map { (mosque, far) -> Pin(mosque, metres(far)) } }
     var streets by remember { mutableStateOf(true) }

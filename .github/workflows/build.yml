@@ -57,7 +57,7 @@ jobs:
 
       # The pages of the mushaf inside the app are the pages of the source, and the muezzin chosen calls every prayer.
       - name: Test the mushaf
-        run: ./gradlew --no-daemon testDebugUnitTest --tests '*MushafBundleTest' --tests '*SoundsTest'
+        run: ./gradlew --no-daemon testDebugUnitTest --tests '*MushafBundleTest' --tests '*SoundsTest' --tests '*MosquesTest'
 
       - name: Forget the key
         if: always()

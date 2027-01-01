@@ -94,8 +94,16 @@ class Mosques(private val open: () -> InputStream) {
         }
 
         /** [more] without the ones that [known] already has. */
-        fun together(known: List<Mosque>, more: List<Mosque>): List<Mosque> =
-            known + more.filter { new -> known.none { Qibla.distanceKm(it.place, new.place) < 0.06 } }
+        /**
+         * [known] with those of [more] that are not in it already. A mosque near the edge of a square of the street map
+         * comes in the squares on both sides, so [more] is cleared of its own doubles too: the same mosque twice made
+         * the list of mosques close the app as soon as it was scrolled to the second one.
+         */
+        fun together(known: List<Mosque>, more: List<Mosque>): List<Mosque> {
+            val all = known.toMutableList()
+            for (new in more) if (all.none { Qibla.distanceKm(it.place, new.place) < 0.06 }) all += new
+            return all
+        }
 
         fun nearest(all: List<Mosque>, from: Place, limit: Int): List<Pair<Mosque, Int>> =
             all.map { it to (Qibla.distanceKm(from, it.place) * 1000).toInt() }.sortedBy { it.second }.take(limit)

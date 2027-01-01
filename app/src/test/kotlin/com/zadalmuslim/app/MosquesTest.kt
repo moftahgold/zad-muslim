@@ -31,6 +31,15 @@ class MosquesTest {
     private fun tile(name: String) = javaClass.getResourceAsStream("/streets/$name")?.use { it.readBytes() }
 
     @Test
+    fun `a mosque that comes in two squares of the street map is in the list once`() {
+        val known = listOf(com.zadalmuslim.app.data.Mosque("العتيق", Place(32.1, 20.0)))
+        val twice = com.zadalmuslim.app.data.Mosque("الصحابة", Place(32.2, 20.1))
+        val all = Mosques.together(known, listOf(twice, twice.copy(), com.zadalmuslim.app.data.Mosque("العتيق", Place(32.10001, 20.0))))
+        assertEquals(2, all.size)
+        assertEquals(all.size, all.map { it.place }.toSet().size)
+    }
+
+    @Test
     fun `finds mosques around cities all over the world`() {
         val mosques = Mosques.get(app)
         val cities = mapOf(
